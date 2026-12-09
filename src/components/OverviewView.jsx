@@ -21,6 +21,10 @@ import {
   formatDateShort,
   getSubjectMap,
 } from '../utils/formatters';
+import {
+  OFFICIAL_SUBJECTS_LIST,
+  SYLLABUS_DATA,
+} from '../data/syllabusData';
 import WeeklyTimetableSection from './WeeklyTimetableSection';
 
 function EmptyStateCard({ icon: Icon, title, description }) {
@@ -50,7 +54,29 @@ export default function OverviewView({
   onNavigateToSubject,
   onSwitchTab,
 }) {
-  const subjectMap = useMemo(() => getSubjectMap(subjects), [subjects]);
+  const effectiveSubjects = useMemo(() => {
+    if (subjects.length > 0) {
+      return subjects.map((sub) => {
+        const syl = SYLLABUS_DATA[sub.code];
+        return {
+          ...sub,
+          credits: sub.credits ?? syl?.credits ?? null,
+          hours: syl?.hours || null,
+          badge: syl?.badge || null,
+          faculty:
+            sub.faculty && sub.faculty !== 'Faculty TBA'
+              ? sub.faculty
+              : syl?.faculty || 'Faculty TBA',
+        };
+      });
+    }
+    return OFFICIAL_SUBJECTS_LIST;
+  }, [subjects]);
+
+  const subjectMap = useMemo(
+    () => getSubjectMap(effectiveSubjects),
+    [effectiveSubjects]
+  );
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredLogs = useMemo(() => {
@@ -73,8 +99,8 @@ export default function OverviewView({
     [notesVault]
   );
   const totalCredits = useMemo(
-    () => subjects.reduce((sum, s) => sum + (s.credits || 0), 0),
-    [subjects]
+    () => effectiveSubjects.reduce((sum, s) => sum + (s.credits || 0), 0),
+    [effectiveSubjects]
   );
   const displayLogsTotal = totalLogsCount ?? classLogs.length;
   const displayNotesTotal = totalNotesCount ?? notesVault.length;
@@ -262,7 +288,7 @@ export default function OverviewView({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-white">
-              {subjects.length}
+              {effectiveSubjects.length}
             </span>
             {totalCredits > 0 && (
               <span className="text-xs font-medium text-cyan-400">
@@ -271,13 +297,16 @@ export default function OverviewView({
             )}
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Cycle A · Modules 1–6 indexed
+            1st Sem AI &amp; DS · Official curriculum
           </p>
         </div>
       </section>
 
       {/* Weekly Timetable Section */}
-      <WeeklyTimetableSection timetableVersion={timetableVersion} />
+      <WeeklyTimetableSection
+        timetableVersion={timetableVersion}
+        onSelectSlot={(code) => onNavigateToSubject('syllabus', code)}
+      />
 
       {/* Latest In Class Feed */}
       <section aria-label="Latest In Class">
@@ -422,43 +451,37 @@ export default function OverviewView({
               Subjects Directory
             </h2>
             <p className="text-xs text-slate-400">
-              Jump directly to class logs or module notes for any course
+              Jump directly to class logs, module notes, or official syllabus for any course
             </p>
           </div>
           <span className="font-mono text-xs text-slate-400">
-            {subjects.length} courses
+            {effectiveSubjects.length} courses
           </span>
         </div>
 
-        {subjects.length === 0 ? (
-          <EmptyStateCard
-            icon={BookOpen}
-            title="No subjects added yet"
-            description="Your semester courses from the subjects table will appear here with quick links to Class Tracker and Notes Vault."
-          />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {subjects.map((sub) => {
-              const subClassCount = classLogs.filter(
-                (c) => c.subjectCode === sub.code || (sub.id && c.subjectId === sub.id)
-              ).length;
-              const subNoteCount = notesVault.filter(
-                (n) => n.subjectCode === sub.code || (sub.id && n.subjectId === sub.id)
-              ).length;
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {effectiveSubjects.map((sub) => {
+            const subClassCount = classLogs.filter(
+              (c) => c.subjectCode === sub.code || (sub.id && c.subjectId === sub.id)
+            ).length;
+            const subNoteCount = notesVault.filter(
+              (n) => n.subjectCode === sub.code || (sub.id && n.subjectId === sub.id)
+            ).length;
 
-              return (
+            return (
+              <div
+                key={sub.id || sub.code}
+                className="glass-card glass-card-hover relative overflow-hidden rounded-2xl p-5"
+              >
+                {/* Accent Color Bar */}
                 <div
-                  key={sub.id || sub.code}
-                  className="glass-card glass-card-hover relative overflow-hidden rounded-2xl p-5"
-                >
-                  {/* Accent Color Bar */}
-                  <div
-                    className="absolute inset-y-0 left-0 w-1"
-                    style={{ backgroundColor: sub.accentColor }}
-                  />
+                  className="absolute inset-y-0 left-0 w-1"
+                  style={{ backgroundColor: sub.accentColor }}
+                />
 
-                  <div className="pl-2">
-                    <div className="flex items-center justify-between gap-2">
+                <div className="pl-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span
                         className="rounded-md px-2 py-0.5 font-mono text-xs font-bold"
                         style={{
@@ -468,73 +491,88 @@ export default function OverviewView({
                       >
                         {sub.code}
                       </span>
-                      {(sub.credits !== null || sub.room) && (
-                        <span className="font-mono text-[11px] text-slate-400">
-                          {[
-                            sub.credits !== null ? `${sub.credits} Credits` : null,
-                            sub.room,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                      {sub.badge && (
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                          REVISED
                         </span>
                       )}
                     </div>
-
-                    <h3 className="mt-3 text-base font-bold leading-snug text-white">
-                      {sub.name}
-                    </h3>
-
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400">
-                      <GraduationCap className="h-3.5 w-3.5 text-slate-500" />
-                      <span>{sub.faculty}</span>
-                    </div>
-
-                    {sub.syllabusProgress !== null && (
-                      <div className="mt-4">
-                        <div className="mb-1 flex items-center justify-between text-[11px]">
-                          <span className="text-slate-400">Syllabus Covered</span>
-                          <span className="font-mono text-slate-300">
-                            {sub.syllabusProgress}%
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{
-                              width: `${sub.syllabusProgress}%`,
-                              backgroundColor: sub.accentColor,
-                            }}
-                          />
-                        </div>
-                      </div>
+                    {(sub.credits !== null || sub.hours || sub.room) && (
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {[
+                          sub.credits !== null ? `${sub.credits} Cr` : null,
+                          sub.hours,
+                          sub.room,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                     )}
+                  </div>
 
-                    {/* Quick Pre-filtered Navigation Actions */}
-                    <div className="mt-4 grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToSubject('tracker', sub.code)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-white"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-indigo-400" />
-                        <span>Classes ({subClassCount})</span>
-                      </button>
+                  <h3 className="mt-3 text-base font-bold leading-snug text-white">
+                    {sub.name}
+                  </h3>
 
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToSubject('vault', sub.code)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-cyan-400/50 hover:bg-cyan-500/15 hover:text-white"
-                      >
-                        <BookMarked className="h-3.5 w-3.5 text-cyan-400" />
-                        <span>Notes ({subNoteCount})</span>
-                      </button>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400">
+                    <GraduationCap className="h-3.5 w-3.5 text-slate-500" />
+                    <span className="truncate">{sub.faculty}</span>
+                  </div>
+
+                  {sub.syllabusProgress !== null && (
+                    <div className="mt-4">
+                      <div className="mb-1 flex items-center justify-between text-[11px]">
+                        <span className="text-slate-400">Syllabus Covered</span>
+                        <span className="font-mono text-slate-300">
+                          {sub.syllabusProgress}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${sub.syllabusProgress}%`,
+                            backgroundColor: sub.accentColor,
+                          }}
+                        />
+                      </div>
                     </div>
+                  )}
+
+                  {/* Quick Pre-filtered Navigation Actions */}
+                  <div className="mt-4 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-3.5">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToSubject('tracker', sub.code)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-white"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                      <span>Classes ({subClassCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToSubject('vault', sub.code)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-cyan-400/50 hover:bg-cyan-500/15 hover:text-white"
+                    >
+                      <BookMarked className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                      <span>Notes ({subNoteCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToSubject('syllabus', sub.code)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/15 hover:text-white"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      <span>Syllabus</span>
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+            );
+          })}
+        </div>
       </section>
     </div>
   );

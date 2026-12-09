@@ -15,6 +15,7 @@ import {
   getSubjectMap,
   MATERIAL_TYPE_STYLES,
 } from '../utils/formatters';
+import { OFFICIAL_SUBJECTS_LIST } from '../data/syllabusData';
 
 const DEFAULT_MODULES = ['Mod 1', 'Mod 2', 'Mod 3', 'Mod 4', 'Mod 5', 'Mod 6'];
 const DEFAULT_MATERIAL_TYPES = [
@@ -42,7 +43,14 @@ export default function NotesVaultView({
   const [selectedModule, setSelectedModule] = useState('ALL');
   const [selectedType, setSelectedType] = useState('ALL');
 
-  const subjectMap = useMemo(() => getSubjectMap(subjects), [subjects]);
+  const displaySubjects = useMemo(
+    () => (subjects.length > 0 ? subjects : OFFICIAL_SUBJECTS_LIST),
+    [subjects]
+  );
+  const subjectMap = useMemo(
+    () => getSubjectMap(displaySubjects),
+    [displaySubjects]
+  );
 
   const effectiveQuery =
     debouncedSearchQuery !== undefined ? debouncedSearchQuery : searchQuery;
@@ -154,7 +162,7 @@ export default function NotesVaultView({
         </div>
 
         {/* Subject Pills */}
-        {subjects.length > 0 && (
+        {displaySubjects.length > 0 && (
           <div className="space-y-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Subject
@@ -171,7 +179,7 @@ export default function NotesVaultView({
               >
                 All Subjects
               </button>
-              {subjects.map((sub) => {
+              {displaySubjects.map((sub) => {
                 const active = selectedSubject === sub.code;
                 return (
                   <button

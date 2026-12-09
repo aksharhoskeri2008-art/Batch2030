@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import OverviewView from './components/OverviewView';
 import ClassTrackerView from './components/ClassTrackerView';
 import NotesVaultView from './components/NotesVaultView';
+import SyllabusView from './components/SyllabusView';
 import ToastContainer from './components/ToastContainer';
 import {
   ClassTrackerSkeleton,
@@ -41,6 +42,7 @@ export default function App() {
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 200);
   const [trackerSubject, setTrackerSubject] = useState('ALL');
   const [vaultSubject, setVaultSubject] = useState('ALL');
+  const [syllabusSubject, setSyllabusSubject] = useState('MA11CT01');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAdminStudioOpen, setIsAdminStudioOpen] = useState(false);
   const [isSubmitNoteOpen, setIsSubmitNoteOpen] = useState(false);
@@ -136,6 +138,8 @@ export default function App() {
       setTrackerSubject(subjectCode);
     } else if (targetTab === 'vault') {
       setVaultSubject(subjectCode);
+    } else if (targetTab === 'syllabus') {
+      setSyllabusSubject(subjectCode);
     }
     setActiveTab(targetTab);
     window.scrollTo(0, 0);
@@ -255,6 +259,15 @@ export default function App() {
                 debouncedSearchQuery={debouncedSearchQuery}
                 onSearchChange={setSearchQuery}
                 onOpenSubmitNote={handleOpenSubmitNote}
+              />
+            )}
+
+            {activeTab === 'syllabus' && (
+              <SyllabusView
+                selectedCode={syllabusSubject}
+                onSelectCode={setSyllabusSubject}
+                notesVault={notes}
+                onNavigateToSubject={handleNavigateToSubject}
               />
             )}
           </>

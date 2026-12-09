@@ -45,10 +45,11 @@ function getBatchBadgeClass(batch) {
   }
 }
 
-function TimetableSlotCard({ slot }) {
+function TimetableSlotCard({ slot, onSelectSlot }) {
   const isCancelled = slot.overrideStatus === 'cancelled';
   const isModified = slot.overrideStatus === 'modified';
   const isExtra = slot.overrideStatus === 'extra_class';
+  const isClickable = Boolean(slot.subjectCode && onSelectSlot);
 
   const cardBorder = isCancelled
     ? 'border-rose-500/35 bg-rose-500/[0.06]'
@@ -58,9 +59,22 @@ function TimetableSlotCard({ slot }) {
         ? 'border-cyan-500/40 bg-cyan-500/[0.08]'
         : 'border-white/[0.08] bg-[#0B101D]/80';
 
+  const Tag = isClickable ? 'button' : 'div';
+
   return (
-    <div
-      className={`rounded-xl border p-3.5 transition-colors ${cardBorder}`}
+    <Tag
+      {...(isClickable
+        ? {
+            type: 'button',
+            onClick: () => onSelectSlot(slot.subjectCode),
+            title: `Open ${slot.subjectCode} Syllabus & Notes`,
+          }
+        : {})}
+      className={`w-full rounded-xl border p-3.5 text-left transition-all ${cardBorder} ${
+        isClickable
+          ? 'cursor-pointer hover:border-indigo-400/50 hover:bg-white/[0.04] focus:outline-none focus:ring-2 focus:ring-indigo-500/30'
+          : ''
+      }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-300">
@@ -69,6 +83,17 @@ function TimetableSlotCard({ slot }) {
         </span>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {slot.subjectCode && (
+            <span
+              className="rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold"
+              style={{
+                backgroundColor: `${slot.accentColor || '#6366F1'}22`,
+                color: slot.accentColor || '#A5B4FC',
+              }}
+            >
+              {slot.subjectCode}
+            </span>
+          )}
           {isCancelled && (
             <span className="rounded-md border border-rose-500/40 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-200">
               CANCELLED THIS WEEK
@@ -121,11 +146,14 @@ function TimetableSlotCard({ slot }) {
           Note: {slot.note}
         </p>
       )}
-    </div>
+    </Tag>
   );
 }
 
-export default function WeeklyTimetableSection({ timetableVersion = 0 }) {
+export default function WeeklyTimetableSection({
+  timetableVersion = 0,
+  onSelectSlot,
+}) {
   const [viewMode, setViewMode] = useState('today'); // 'today' | 'week'
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedBatch, setSelectedBatch] = useState(readStoredBatch);
@@ -388,7 +416,11 @@ export default function WeeklyTimetableSection({ timetableVersion = 0 }) {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {todayEntry.slots.map((slot) => (
-                    <TimetableSlotCard key={slot.id} slot={slot} />
+                    <TimetableSlotCard
+                      key={slot.id}
+                      slot={slot}
+                      onSelectSlot={onSelectSlot}
+                    />
                   ))}
                 </div>
               )}
@@ -428,7 +460,11 @@ export default function WeeklyTimetableSection({ timetableVersion = 0 }) {
                 ) : (
                   <div className="space-y-2.5">
                     {day.slots.map((slot) => (
-                      <TimetableSlotCard key={slot.id} slot={slot} />
+                      <TimetableSlotCard
+                        key={slot.id}
+                        slot={slot}
+                        onSelectSlot={onSelectSlot}
+                      />
                     ))}
                   </div>
                 )}

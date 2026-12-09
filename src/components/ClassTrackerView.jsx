@@ -21,6 +21,7 @@ import {
   formatDateTimelineHeader,
   getSubjectMap,
 } from '../utils/formatters';
+import { OFFICIAL_SUBJECTS_LIST } from '../data/syllabusData';
 
 function getResourceIcon(type) {
   switch (type) {
@@ -51,7 +52,14 @@ export default function ClassTrackerView({
 }) {
   const [onlyWithHomework, setOnlyWithHomework] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
-  const subjectMap = useMemo(() => getSubjectMap(subjects), [subjects]);
+  const displaySubjects = useMemo(
+    () => (subjects.length > 0 ? subjects : OFFICIAL_SUBJECTS_LIST),
+    [subjects]
+  );
+  const subjectMap = useMemo(
+    () => getSubjectMap(displaySubjects),
+    [displaySubjects]
+  );
 
   const handleCopyForWhatsApp = async (entry, subName) => {
     const dateLabel = entry.date ? formatDateShort(entry.date) : 'Recent';
@@ -209,7 +217,7 @@ export default function ClassTrackerView({
                 className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#090D16]/80 py-2.5 pl-9 pr-8 text-sm text-slate-100 focus:border-indigo-500/60 focus:outline-none"
               >
                 <option value="ALL">All Subjects</option>
-                {subjects.map((sub) => (
+                {displaySubjects.map((sub) => (
                   <option key={sub.id || sub.code} value={sub.code}>
                     {sub.code} — {sub.shortName}
                   </option>
@@ -248,7 +256,7 @@ export default function ClassTrackerView({
         </div>
 
         {/* Subject Pills */}
-        {subjects.length > 0 && (
+        {displaySubjects.length > 0 && (
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
             <button
               type="button"
@@ -261,7 +269,7 @@ export default function ClassTrackerView({
             >
               All Subjects
             </button>
-            {subjects.map((sub) => {
+            {displaySubjects.map((sub) => {
               const active = selectedSubject === sub.code;
               return (
                 <button

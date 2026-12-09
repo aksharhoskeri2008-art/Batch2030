@@ -765,7 +765,7 @@ export default function AdminStudioModal({
                       required
                       value={subCode}
                       onChange={(e) => setSubCode(e.target.value)}
-                      placeholder="e.g., 26MAT11"
+                      placeholder="e.g., MA11CT01"
                       className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
                     />
                   </div>
@@ -779,7 +779,7 @@ export default function AdminStudioModal({
                       required
                       value={subName}
                       onChange={(e) => setSubName(e.target.value)}
-                      placeholder="e.g., Engineering Mathematics - I"
+                      placeholder="e.g., Advanced Calculus"
                       className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
                     />
                   </div>
@@ -792,7 +792,7 @@ export default function AdminStudioModal({
                       type="text"
                       value={subShortName}
                       onChange={(e) => setSubShortName(e.target.value)}
-                      placeholder="e.g., Math-I"
+                      placeholder="e.g., Adv. Calculus"
                       className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
                     />
                   </div>

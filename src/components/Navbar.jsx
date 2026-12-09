@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  BookOpen,
   BookOpenCheck,
   CalendarClock,
   FolderKanban,
@@ -16,6 +17,7 @@ const NAV_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'tracker', label: 'Class Tracker', icon: CalendarClock },
   { id: 'vault', label: 'Notes Vault', icon: FolderKanban },
+  { id: 'syllabus', label: 'Syllabus', icon: BookOpen },
 ];
 
 export default function Navbar({
@@ -230,7 +232,7 @@ export default function Navbar({
 
           <nav
             aria-label="Mobile Navigation"
-            className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-1"
+            className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.07] bg-white/[0.03] p-1"
           >
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;

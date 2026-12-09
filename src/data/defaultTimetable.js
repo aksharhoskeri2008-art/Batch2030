@@ -1,3 +1,5 @@
+import { SYLLABUS_DATA } from './syllabusData';
+
 export const TIMETABLE_META = {
   program: '1st Semester B.Tech AI & DS',
   room: 'Room No. 101',
@@ -34,24 +36,28 @@ export const DEFAULT_TIMETABLE = {
     {
       id: 'mon-1',
       timeSlot: '8:50 AM – 10:30 AM',
+      subjectCode: 'EE11CT01',
       subject: 'Electrical Technology (RSR)',
       batch: 'ALL',
     },
     {
       id: 'mon-2',
       timeSlot: '10:50 AM – 12:30 PM',
+      subjectCode: 'PH11CT01',
       subject: 'Classical and Quantum Physics',
       batch: 'ALL',
     },
     {
       id: 'mon-3',
       timeSlot: '12:30 PM – 1:20 PM',
+      subjectCode: 'DIY11CL01',
       subject: 'Design, Inno. and Do It Yourself',
       batch: 'ALL',
     },
     {
       id: 'mon-4',
       timeSlot: '2:30 PM – 4:10 PM',
+      subjectCode: 'MA11CT01',
       subject: 'Adv. Calculus and Diff equation',
       batch: 'ALL',
     },
@@ -60,24 +66,28 @@ export const DEFAULT_TIMETABLE = {
     {
       id: 'tue-1',
       timeSlot: '8:50 AM – 10:30 AM',
+      subjectCode: 'BT11CT01',
       subject: 'Biology for Engineers',
       batch: 'ALL',
     },
     {
       id: 'tue-2',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'PH11CL01',
       subject: 'Engg., Physics lab A1',
       batch: 'A1',
     },
     {
       id: 'tue-3',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'DIY11CL01',
       subject: 'Design, Inno. and Do It Yourself A2',
       batch: 'A2',
     },
     {
       id: 'tue-4',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'CS11CL01',
       subject: 'Prog. for Problem Solving lab A3 (Sankeerthana, Preshitha)',
       batch: 'A3',
     },
@@ -86,30 +96,35 @@ export const DEFAULT_TIMETABLE = {
     {
       id: 'wed-1',
       timeSlot: '8:00 AM – 10:30 AM',
+      subjectCode: 'CS11CL01',
       subject: 'Prog. for Problem Solving lab A1 (Nagina, Jebisha)',
       batch: 'A1',
     },
     {
       id: 'wed-2',
       timeSlot: '10:50 AM – 11:40 AM',
+      subjectCode: 'CS11CT01',
       subject: 'Prog. for Problem Solving',
       batch: 'ALL',
     },
     {
       id: 'wed-3',
       timeSlot: '11:40 AM – 1:20 PM',
+      subjectCode: 'MA11CT01',
       subject: 'Adv. Calculus and Diff equation',
       batch: 'ALL',
     },
     {
       id: 'wed-4',
       timeSlot: '2:30 PM – 5:00 PM',
+      subjectCode: 'PH11CL01',
       subject: 'Engg., Physics lab A2',
       batch: 'A2',
     },
     {
       id: 'wed-5',
       timeSlot: '2:30 PM – 5:00 PM',
+      subjectCode: 'DIY11CL01',
       subject: 'Design, Inno. and Do It Yourself A3',
       batch: 'A3',
     },
@@ -118,12 +133,14 @@ export const DEFAULT_TIMETABLE = {
     {
       id: 'thu-1',
       timeSlot: '10:50 AM – 11:40 AM',
+      subjectCode: 'CS11CT01',
       subject: 'Prog. for Problem Solving',
       batch: 'ALL',
     },
     {
       id: 'thu-2',
       timeSlot: '11:40 AM – 1:20 PM',
+      subjectCode: 'PH11CT01',
       subject: 'Classical and Quantum Physics',
       batch: 'ALL',
     },
@@ -132,24 +149,28 @@ export const DEFAULT_TIMETABLE = {
     {
       id: 'fri-1',
       timeSlot: '8:50 AM – 10:30 AM',
+      subjectCode: 'HS11CT03',
       subject: 'Professional English',
       batch: 'ALL',
     },
     {
       id: 'fri-2',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'DIY11CL01',
       subject: 'Design, Inno. and Do It Yourself A1',
       batch: 'A1',
     },
     {
       id: 'fri-3',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'CS11CL01',
       subject: 'Prog. for Problem Solving lab A2 (Asmith, Karthik)',
       batch: 'A2',
     },
     {
       id: 'fri-4',
       timeSlot: '10:50 AM – 1:20 PM',
+      subjectCode: 'PH11CL01',
       subject: 'Engg., Physics lab A3',
       batch: 'A3',
     },
@@ -167,7 +188,7 @@ export function toLocalIso(date) {
 export function getWeekDays(weekOffset = 0) {
   const now = new Date();
   const todayIso = toLocalIso(now);
-  const dayIndex = now.getDay(); // 0 = Sun, 1 = Mon...
+  const dayIndex = now.getDay();
   const diffToMonday = dayIndex === 0 ? -6 : 1 - dayIndex;
 
   const monday = new Date(now);
@@ -214,6 +235,27 @@ function normalizeSlotCompare(value) {
     .replace(/[–—-]/g, '-');
 }
 
+function inferSubjectCode(subjectText) {
+  if (!subjectText) return null;
+  const upper = subjectText.toUpperCase();
+  for (const code of Object.keys(SYLLABUS_DATA)) {
+    if (upper.includes(code)) return code;
+  }
+  const lower = subjectText.toLowerCase();
+  if (lower.includes('calculus')) return 'MA11CT01';
+  if (lower.includes('problem solving lab')) return 'CS11CL01';
+  if (lower.includes('problem solving')) return 'CS11CT01';
+  if (lower.includes('physics lab')) return 'PH11CL01';
+  if (lower.includes('physics')) return 'PH11CT01';
+  if (lower.includes('biology')) return 'BT11CT01';
+  if (lower.includes('english')) return 'HS11CT03';
+  if (lower.includes('diy') || lower.includes('do it yourself') || lower.includes('design')) {
+    return 'DIY11CL01';
+  }
+  if (lower.includes('electrical')) return 'EE11CT01';
+  return null;
+}
+
 export function mergeDaySchedule(dayName, dateIso, selectedBatch, overrides) {
   const baseSlots = (DEFAULT_TIMETABLE[dayName] || []).filter(
     (slot) =>
@@ -247,8 +289,10 @@ export function mergeDaySchedule(dayName, dateIso, selectedBatch, overrides) {
       return {
         id: slot.id,
         timeSlot: slot.timeSlot,
+        subjectCode: slot.subjectCode,
         subject: slot.subject,
         batch: slot.batch,
+        accentColor: SYLLABUS_DATA[slot.subjectCode]?.accentColor || '#6366F1',
         overrideStatus: null,
         note: null,
         originalSubject: null,
@@ -261,20 +305,25 @@ export function mergeDaySchedule(dayName, dateIso, selectedBatch, overrides) {
       return {
         id: `${slot.id}-ov-${matchingOv.id}`,
         timeSlot: slot.timeSlot,
+        subjectCode: slot.subjectCode,
         subject: slot.subject,
         batch: matchingOv.batch || slot.batch,
+        accentColor: SYLLABUS_DATA[slot.subjectCode]?.accentColor || '#6366F1',
         overrideStatus: 'cancelled',
         note: matchingOv.note || null,
         originalSubject: null,
       };
     }
 
-    // modified
+    const updatedCode =
+      inferSubjectCode(matchingOv.subject_name) || slot.subjectCode;
     return {
       id: `${slot.id}-ov-${matchingOv.id}`,
       timeSlot: matchingOv.slot_time || slot.timeSlot,
+      subjectCode: updatedCode,
       subject: matchingOv.subject_name || slot.subject,
       batch: matchingOv.batch || slot.batch,
+      accentColor: SYLLABUS_DATA[updatedCode]?.accentColor || '#6366F1',
       overrideStatus: 'modified',
       note: matchingOv.note || null,
       originalSubject:
@@ -284,23 +333,28 @@ export function mergeDaySchedule(dayName, dateIso, selectedBatch, overrides) {
     };
   });
 
-  // Add unconsumed overrides (extra_class or custom slot modified overrides)
   const extraCards = dayOverrides
     .filter((ov) => !consumedOverrideIds.has(ov.id))
-    .map((ov) => ({
-      id: `ov-${ov.id}`,
-      timeSlot: ov.slot_time,
-      subject: ov.subject_name || 'Scheduled Session',
-      batch: ov.batch || 'ALL',
-      overrideStatus:
-        ov.action_type === 'cancelled'
-          ? 'cancelled'
-          : ov.action_type === 'modified'
-            ? 'modified'
-            : 'extra_class',
-      note: ov.note || null,
-      originalSubject: null,
-    }));
+    .map((ov) => {
+      const inferredCode = inferSubjectCode(ov.subject_name);
+      return {
+        id: `ov-${ov.id}`,
+        timeSlot: ov.slot_time,
+        subjectCode: inferredCode,
+        subject: ov.subject_name || 'Scheduled Session',
+        batch: ov.batch || 'ALL',
+        accentColor:
+          (inferredCode && SYLLABUS_DATA[inferredCode]?.accentColor) || '#06B6D4',
+        overrideStatus:
+          ov.action_type === 'cancelled'
+            ? 'cancelled'
+            : ov.action_type === 'modified'
+              ? 'modified'
+              : 'extra_class',
+        note: ov.note || null,
+        originalSubject: null,
+      };
+    });
 
   return [...mergedBase, ...extraCards].sort(
     (a, b) => parseStartMinutes(a.timeSlot) - parseStartMinutes(b.timeSlot)
