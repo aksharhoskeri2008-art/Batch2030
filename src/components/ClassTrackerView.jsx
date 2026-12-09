@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CalendarClock,
   Check,
+  ChevronDown,
   Clock,
   Code2,
   Copy,
@@ -9,6 +10,7 @@ import {
   FileText,
   Filter,
   Image as ImageIcon,
+  Loader2,
   Presentation,
   RotateCcw,
   Search,
@@ -36,9 +38,14 @@ function getResourceIcon(type) {
 export default function ClassTrackerView({
   subjects,
   classLogs,
+  totalLogsCount,
+  hasMoreLogs,
+  loadingMoreLogs,
+  onLoadMoreLogs,
   selectedSubject,
   onSubjectChange,
   searchQuery,
+  debouncedSearchQuery,
   onSearchChange,
   onToast,
 }) {
@@ -106,8 +113,11 @@ export default function ClassTrackerView({
     }
   };
 
+  const effectiveQuery =
+    debouncedSearchQuery !== undefined ? debouncedSearchQuery : searchQuery;
+
   const filteredLogs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = effectiveQuery.trim().toLowerCase();
     return classLogs.filter((entry) => {
       if (selectedSubject !== 'ALL' && entry.subjectCode !== selectedSubject) {
         return false;
@@ -127,7 +137,7 @@ export default function ClassTrackerView({
         subName.toLowerCase().includes(q)
       );
     });
-  }, [classLogs, selectedSubject, onlyWithHomework, searchQuery, subjectMap]);
+  }, [classLogs, selectedSubject, onlyWithHomework, effectiveQuery, subjectMap]);
 
   // Group chronologically (descending date)
   const groupedByDate = useMemo(() => {
@@ -170,7 +180,7 @@ export default function ClassTrackerView({
 
         <div className="font-mono text-xs text-slate-400">
           Showing <span className="font-bold text-white">{filteredLogs.length}</span>{' '}
-          of {classLogs.length} sessions
+          of {totalLogsCount ?? classLogs.length} sessions
         </div>
       </div>
 
@@ -460,6 +470,24 @@ export default function ClassTrackerView({
               </div>
             </div>
           ))}
+
+          {hasMoreLogs && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={onLoadMoreLogs}
+                disabled={loadingMoreLogs}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111827] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:border-indigo-500/50 hover:bg-indigo-500/15 hover:text-white disabled:opacity-60"
+              >
+                {loadingMoreLogs ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-cyan-400" />
+                )}
+                <span>{loadingMoreLogs ? 'Loading...' : 'Load More Classes'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

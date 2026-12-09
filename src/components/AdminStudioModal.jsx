@@ -104,7 +104,7 @@ export default function AdminStudioModal({
       const [annRes, profRes, pendingNotesRes] = await Promise.all([
         supabase
           .from('announcements')
-          .select('*')
+          .select('id, title, details, due_date, tag, is_active, created_at')
           .order('created_at', { ascending: false }),
         supabase
           .from('profiles')
@@ -112,7 +112,9 @@ export default function AdminStudioModal({
           .order('created_at', { ascending: false }),
         supabase
           .from('notes')
-          .select('*, subjects(code, name, short_name, accent_color)')
+          .select(
+            'id, subject_id, module_no, title, material_type, resource_url, uploader_name, status, created_at, subjects(code, name, short_name, accent_color)'
+          )
           .eq('status', 'pending')
           .order('created_at', { ascending: false }),
       ]);
@@ -163,7 +165,7 @@ export default function AdminStudioModal({
       setSubName('');
       setSubShortName('');
       setSubFaculty('');
-      await onDataChanged();
+      await onDataChanged('subjects');
       onToast({
         type: 'success',
         title: 'Subject added',
@@ -186,7 +188,7 @@ export default function AdminStudioModal({
     try {
       const { error } = await supabase.from('subjects').delete().eq('id', sub.id);
       if (error) throw error;
-      await onDataChanged();
+      await onDataChanged('subjects');
       onToast({
         type: 'success',
         title: 'Subject deleted',
@@ -249,7 +251,7 @@ export default function AdminStudioModal({
       setLogTopic('');
       setLogHomework('');
       setLogResourceUrl('');
-      await onDataChanged();
+      await onDataChanged('class_logs');
       onToast({
         type: 'success',
         title: 'Class logged',
@@ -275,7 +277,7 @@ export default function AdminStudioModal({
         .delete()
         .eq('id', log.id);
       if (error) throw error;
-      await onDataChanged();
+      await onDataChanged('class_logs');
       onToast({
         type: 'success',
         title: 'Class log deleted',
@@ -310,7 +312,7 @@ export default function AdminStudioModal({
       setAnnTitle('');
       setAnnDetails('');
       setAnnDueDate('');
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('announcements'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: 'Announcement published',
@@ -336,7 +338,7 @@ export default function AdminStudioModal({
         .update({ is_active: !ann.is_active })
         .eq('id', ann.id);
       if (error) throw error;
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('announcements'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: !ann.is_active ? 'Announcement activated' : 'Announcement paused',
@@ -361,7 +363,7 @@ export default function AdminStudioModal({
         .delete()
         .eq('id', ann.id);
       if (error) throw error;
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('announcements'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: 'Announcement deleted',
@@ -415,7 +417,7 @@ export default function AdminStudioModal({
         .update({ status: 'approved' })
         .eq('id', note.id);
       if (error) throw error;
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('notes'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: 'Note approved',
@@ -438,7 +440,7 @@ export default function AdminStudioModal({
     try {
       const { error } = await supabase.from('notes').delete().eq('id', note.id);
       if (error) throw error;
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('notes'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: 'Note rejected',
@@ -476,7 +478,7 @@ export default function AdminStudioModal({
       setPubResourceUrl('');
       setPubModuleNo('1');
       setPubMaterialType('Notes');
-      await Promise.all([onDataChanged(), fetchAdminLists()]);
+      await Promise.all([onDataChanged('notes'), fetchAdminLists()]);
       onToast({
         type: 'success',
         title: 'Note published',

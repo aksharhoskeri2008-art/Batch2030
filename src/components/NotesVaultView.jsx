@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   BadgeCheck,
+  ChevronDown,
   ExternalLink,
   FolderKanban,
+  Loader2,
   Plus,
   RotateCcw,
   Search,
@@ -26,9 +28,14 @@ const DEFAULT_MATERIAL_TYPES = [
 export default function NotesVaultView({
   subjects,
   notesVault,
+  totalNotesCount,
+  hasMoreNotes,
+  loadingMoreNotes,
+  onLoadMoreNotes,
   selectedSubject,
   onSubjectChange,
   searchQuery,
+  debouncedSearchQuery,
   onSearchChange,
   onOpenSubmitNote,
 }) {
@@ -37,8 +44,11 @@ export default function NotesVaultView({
 
   const subjectMap = useMemo(() => getSubjectMap(subjects), [subjects]);
 
+  const effectiveQuery =
+    debouncedSearchQuery !== undefined ? debouncedSearchQuery : searchQuery;
+
   const filteredNotes = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = effectiveQuery.trim().toLowerCase();
     return notesVault.filter((item) => {
       if (selectedSubject !== 'ALL' && item.subjectCode !== selectedSubject) {
         return false;
@@ -67,7 +77,7 @@ export default function NotesVaultView({
     selectedSubject,
     selectedModule,
     selectedType,
-    searchQuery,
+    effectiveQuery,
     subjectMap,
   ]);
 
@@ -104,7 +114,7 @@ export default function NotesVaultView({
         <div className="flex flex-wrap items-center gap-3">
           <div className="font-mono text-xs text-slate-400">
             <strong className="text-white">{filteredNotes.length}</strong> of{' '}
-            {notesVault.length} approved resources
+            {totalNotesCount ?? notesVault.length} approved resources
           </div>
           <button
             type="button"
@@ -381,6 +391,24 @@ export default function NotesVaultView({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {hasMoreNotes && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={onLoadMoreNotes}
+            disabled={loadingMoreNotes}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111827] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:border-cyan-500/50 hover:bg-cyan-500/15 hover:text-white disabled:opacity-60"
+          >
+            {loadingMoreNotes ? (
+              <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-cyan-400" />
+            )}
+            <span>{loadingMoreNotes ? 'Loading...' : 'Load More Notes'}</span>
+          </button>
         </div>
       )}
     </div>

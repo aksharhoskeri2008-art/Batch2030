@@ -1,14 +1,12 @@
-import React, { useCallback, useState } from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useState } from 'react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import { useClassHubData } from './hooks/useClassHubData';
 import { useAuth } from './hooks/useAuth';
+import { useDebouncedValue } from './hooks/useDebouncedValue';
 import Navbar from './components/Navbar';
 import OverviewView from './components/OverviewView';
 import ClassTrackerView from './components/ClassTrackerView';
 import NotesVaultView from './components/NotesVaultView';
-import AuthModal from './components/AuthModal';
-import AdminStudioModal from './components/AdminStudioModal';
-import SubmitNoteModal from './components/SubmitNoteModal';
 import ToastContainer from './components/ToastContainer';
 import {
   ClassTrackerSkeleton,
@@ -16,15 +14,31 @@ import {
   OverviewSkeleton,
 } from './components/Skeletons';
 
+const AuthModal = lazy(() => import('./components/AuthModal'));
+const SubmitNoteModal = lazy(() => import('./components/SubmitNoteModal'));
+const AdminStudioModal = lazy(() => import('./components/AdminStudioModal'));
+
 const BATCH_INFO = {
   institution: 'UVCE',
   batch: 'Batch 2030',
   semester: 'Semester 1 · Cycle A',
 };
 
+function ModalLoadingFallback() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="glass-card flex items-center gap-2.5 rounded-2xl px-5 py-3.5 text-sm font-semibold text-slate-200">
+        <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+        <span>Loading...</span>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 200);
   const [trackerSubject, setTrackerSubject] = useState('ALL');
   const [vaultSubject, setVaultSubject] = useState('ALL');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -38,10 +52,19 @@ export default function App() {
     subjects,
     classLogs,
     notes,
+    hasMoreLogs,
+    hasMoreNotes,
+    totalLogsCount,
+    totalNotesCount,
     loading,
     isRefreshing,
+    loadingMoreLogs,
+    loadingMoreNotes,
     error,
     refetch,
+    refreshTable,
+    loadMoreClassLogs,
+    loadMoreNotes,
   } = useClassHubData();
 
   const { user, profile, signIn, signUp, signOut } = useAuth();
@@ -180,7 +203,9 @@ export default function App() {
                 subjects={subjects}
                 classLogs={classLogs}
                 notesVault={notes}
-                searchQuery={searchQuery}
+                totalLogsCount={totalLogsCount}
+                totalNotesCount={totalNotesCount}
+                searchQuery={debouncedSearchQuery}
                 onNavigateToSubject={handleNavigateToSubject}
                 onSwitchTab={handleTabChange}
               />
@@ -190,9 +215,14 @@ export default function App() {
               <ClassTrackerView
                 subjects={subjects}
                 classLogs={classLogs}
+                totalLogsCount={totalLogsCount}
+                hasMoreLogs={hasMoreLogs}
+                loadingMoreLogs={loadingMoreLogs}
+                onLoadMoreLogs={loadMoreClassLogs}
                 selectedSubject={trackerSubject}
                 onSubjectChange={setTrackerSubject}
                 searchQuery={searchQuery}
+                debouncedSearchQuery={debouncedSearchQuery}
                 onSearchChange={setSearchQuery}
                 onToast={addToast}
               />
@@ -202,9 +232,14 @@ export default function App() {
               <NotesVaultView
                 subjects={subjects}
                 notesVault={notes}
+                totalNotesCount={totalNotesCount}
+                hasMoreNotes={hasMoreNotes}
+                loadingMoreNotes={loadingMoreNotes}
+                onLoadMoreNotes={loadMoreNotes}
                 selectedSubject={vaultSubject}
                 onSubjectChange={setVaultSubject}
                 searchQuery={searchQuery}
+                debouncedSearchQuery={debouncedSearchQuery}
                 onSearchChange={setSearchQuery}
                 onOpenSubmitNote={handleOpenSubmitNote}
               />
@@ -221,7 +256,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Supabase Connected
+              {isRefreshing ? 'Syncing...' : 'Supabase Connected'}
             </span>
             <button
               type="button"
@@ -238,39 +273,47 @@ export default function App() {
         </div>
       </footer>
 
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => {
-          setOpenSubmitAfterAuth(false);
-          setIsAuthModalOpen(false);
-        }}
-        onSignIn={handleSignInAndResume}
-        onSignUp={handleSignUpAndResume}
-        onToast={addToast}
-      />
-
-      {user && (
-        <SubmitNoteModal
-          isOpen={isSubmitNoteOpen}
-          onClose={() => setIsSubmitNoteOpen(false)}
-          subjects={subjects}
-          user={user}
-          profile={profile}
-          onSubmitted={refetch}
-          onToast={addToast}
-        />
+      {isAuthModalOpen && (
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => {
+              setOpenSubmitAfterAuth(false);
+              setIsAuthModalOpen(false);
+            }}
+            onSignIn={handleSignInAndResume}
+            onSignUp={handleSignUpAndResume}
+            onToast={addToast}
+          />
+        </Suspense>
       )}
 
-      {profile?.role === 'admin' && (
-        <AdminStudioModal
-          isOpen={isAdminStudioOpen}
-          onClose={() => setIsAdminStudioOpen(false)}
-          profile={profile}
-          subjects={subjects}
-          classLogs={classLogs}
-          onDataChanged={refetch}
-          onToast={addToast}
-        />
+      {user && isSubmitNoteOpen && (
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <SubmitNoteModal
+            isOpen={isSubmitNoteOpen}
+            onClose={() => setIsSubmitNoteOpen(false)}
+            subjects={subjects}
+            user={user}
+            profile={profile}
+            onSubmitted={() => refreshTable('notes')}
+            onToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {profile?.role === 'admin' && isAdminStudioOpen && (
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <AdminStudioModal
+            isOpen={isAdminStudioOpen}
+            onClose={() => setIsAdminStudioOpen(false)}
+            profile={profile}
+            subjects={subjects}
+            classLogs={classLogs}
+            onDataChanged={refreshTable}
+            onToast={addToast}
+          />
+        </Suspense>
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

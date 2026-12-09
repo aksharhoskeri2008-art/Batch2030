@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BookMarked,
@@ -42,29 +42,40 @@ export default function OverviewView({
   subjects,
   classLogs,
   notesVault,
+  totalLogsCount,
+  totalNotesCount,
   searchQuery,
   onNavigateToSubject,
   onSwitchTab,
 }) {
-  const subjectMap = getSubjectMap(subjects);
+  const subjectMap = useMemo(() => getSubjectMap(subjects), [subjects]);
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredLogs = normalizedQuery
-    ? classLogs.filter((log) => {
-        const sub = subjectMap[log.subjectCode];
-        const subName = log.subjectName || sub?.name || '';
-        return (
-          log.topic.toLowerCase().includes(normalizedQuery) ||
-          log.summary.toLowerCase().includes(normalizedQuery) ||
-          log.subjectCode.toLowerCase().includes(normalizedQuery) ||
-          subName.toLowerCase().includes(normalizedQuery)
-        );
-      })
-    : classLogs;
+  const filteredLogs = useMemo(() => {
+    if (!normalizedQuery) return classLogs;
+    return classLogs.filter((log) => {
+      const sub = subjectMap[log.subjectCode];
+      const subName = log.subjectName || sub?.name || '';
+      return (
+        log.topic.toLowerCase().includes(normalizedQuery) ||
+        log.summary.toLowerCase().includes(normalizedQuery) ||
+        log.subjectCode.toLowerCase().includes(normalizedQuery) ||
+        subName.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [classLogs, normalizedQuery, subjectMap]);
 
-  const latestClasses = filteredLogs.slice(0, 4);
-  const verifiedNotesCount = notesVault.filter((n) => n.verified).length;
-  const totalCredits = subjects.reduce((sum, s) => sum + (s.credits || 0), 0);
+  const latestClasses = useMemo(() => filteredLogs.slice(0, 4), [filteredLogs]);
+  const verifiedNotesCount = useMemo(
+    () => notesVault.filter((n) => n.verified).length,
+    [notesVault]
+  );
+  const totalCredits = useMemo(
+    () => subjects.reduce((sum, s) => sum + (s.credits || 0), 0),
+    [subjects]
+  );
+  const displayLogsTotal = totalLogsCount ?? classLogs.length;
+  const displayNotesTotal = totalNotesCount ?? notesVault.length;
 
   return (
     <div className="space-y-8">
@@ -205,10 +216,10 @@ export default function OverviewView({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-white">
-              {classLogs.length}
+              {displayLogsTotal}
             </span>
             <span className="text-xs font-medium text-slate-400">
-              {classLogs.length === 1 ? 'session' : 'sessions'}
+              {displayLogsTotal === 1 ? 'session' : 'sessions'}
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-500">
@@ -227,10 +238,10 @@ export default function OverviewView({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-white">
-              {verifiedNotesCount}
+              {displayNotesTotal}
             </span>
             <span className="text-xs font-medium text-slate-400">
-              of {notesVault.length} approved
+              {verifiedNotesCount} loaded &amp; approved
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-500">
