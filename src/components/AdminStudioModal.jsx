@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarPlus,
+  CalendarRange,
   CheckCircle2,
   ExternalLink,
   FileCheck2,
@@ -10,6 +11,7 @@ import {
   Megaphone,
   Plus,
   Power,
+  RotateCcw,
   Shield,
   Trash2,
   UserCog,
@@ -17,6 +19,12 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { formatDateShort, MATERIAL_TYPE_STYLES } from '../utils/formatters';
+import {
+  BATCH_OPTIONS,
+  DEFAULT_TIMETABLE,
+  STANDARD_TIME_SLOTS,
+  getWeekDays,
+} from '../data/defaultTimetable';
 
 const ACCENT_PRESETS = [
   '#6366F1',
@@ -88,6 +96,17 @@ export default function AdminStudioModal({
   const [pubResourceUrl, setPubResourceUrl] = useState('');
   const [pubSubmitting, setPubSubmitting] = useState(false);
 
+  // Weekly Timetable Override state
+  const [ttDate, setTtDate] = useState(getTodayIso());
+  const [ttSlotChoice, setTtSlotChoice] = useState(STANDARD_TIME_SLOTS[0]);
+  const [ttCustomSlot, setTtCustomSlot] = useState('');
+  const [ttAction, setTtAction] = useState('modified');
+  const [ttSubjectName, setTtSubjectName] = useState('');
+  const [ttBatch, setTtBatch] = useState('ALL');
+  const [ttNote, setTtNote] = useState('');
+  const [ttSubmitting, setTtSubmitting] = useState(false);
+  const [weekOverrides, setWeekOverrides] = useState([]);
+
   useEffect(() => {
     if (!logSubjectId && subjects.length > 0) {
       setLogSubjectId(subjects[0].id);
@@ -101,7 +120,12 @@ export default function AdminStudioModal({
     if (!supabase) return;
     setStudioLoading(true);
     try {
-      const [annRes, profRes, pendingNotesRes] = await Promise.all([
+      const currentWeekDays = getWeekDays(0);
+      const nextWeekDays = getWeekDays(1);
+      const rangeStart = currentWeekDays[0]?.dateIso || getTodayIso();
+      const rangeEnd = nextWeekDays[nextWeekDays.length - 1]?.dateIso || getTodayIso();
+
+      const [annRes, profRes, pendingNotesRes, overridesRes] = await Promise.all([
         supabase
           .from('announcements')
           .select('id, title, details, due_date, tag, is_active, created_at')
@@ -117,15 +141,26 @@ export default function AdminStudioModal({
           )
           .eq('status', 'pending')
           .order('created_at', { ascending: false }),
+        supabase
+          .from('timetable_overrides')
+          .select(
+            'id, override_date, slot_time, action_type, subject_name, batch, note, updated_by, created_at'
+          )
+          .gte('override_date', rangeStart)
+          .lte('override_date', rangeEnd)
+          .order('override_date', { ascending: true })
+          .order('slot_time', { ascending: true }),
       ]);
 
       if (annRes.error) throw annRes.error;
       if (profRes.error) throw profRes.error;
       if (pendingNotesRes.error) throw pendingNotesRes.error;
+      if (overridesRes.error) throw overridesRes.error;
 
       setAllAnnouncements(annRes.data || []);
       setProfilesList(profRes.data || []);
       setPendingNotes(pendingNotesRes.data || []);
+      setWeekOverrides(overridesRes.data || []);
     } catch (err) {
       onToast({
         type: 'error',
@@ -495,6 +530,110 @@ export default function AdminStudioModal({
     }
   };
 
+  // --- Weekly Timetable Overrides Actions ---
+  const handleAddTimetableOverride = async (e) => {
+    e.preventDefault();
+    if (!supabase) return;
+
+    const resolvedSlot =
+      ttSlotChoice === '__custom__' ? ttCustomSlot.trim() : ttSlotChoice;
+    if (!resolvedSlot) {
+      onToast({
+        type: 'error',
+        title: 'Time slot required',
+        message: 'Select a standard slot or enter a custom time slot.',
+      });
+      return;
+    }
+
+    let resolvedSubject = ttSubjectName.trim();
+    if (!resolvedSubject && ttAction === 'cancelled') {
+      const [y, m, d] = ttDate.split('-').map(Number);
+      const dayName = new Date(y, m - 1, d).toLocaleDateString('en-US', {
+        weekday: 'long',
+      });
+      const baseMatch = (DEFAULT_TIMETABLE[dayName] || []).find(
+        (s) =>
+          s.timeSlot === resolvedSlot &&
+          (ttBatch === 'ALL' || s.batch === 'ALL' || s.batch === ttBatch)
+      );
+      resolvedSubject = baseMatch?.subject || 'Cancelled Class';
+    }
+
+    if (!resolvedSubject) {
+      onToast({
+        type: 'error',
+        title: 'Subject name required',
+        message: 'Enter the subject name for this schedule update.',
+      });
+      return;
+    }
+
+    setTtSubmitting(true);
+    try {
+      const { error } = await supabase.from('timetable_overrides').insert({
+        override_date: ttDate,
+        slot_time: resolvedSlot,
+        action_type: ttAction,
+        subject_name: resolvedSubject,
+        batch: ttBatch,
+        note: ttNote.trim() || null,
+        updated_by: profile.id,
+      });
+      if (error) throw error;
+
+      setTtSubjectName('');
+      setTtNote('');
+      setTtCustomSlot('');
+      await Promise.all([
+        onDataChanged('timetable_overrides'),
+        fetchAdminLists(),
+      ]);
+      onToast({
+        type: 'success',
+        title: 'Timetable updated',
+        message: `${formatDateShort(ttDate)} (${resolvedSlot}) saved.`,
+      });
+    } catch (err) {
+      onToast({
+        type: 'error',
+        title: 'Could not save override',
+        message: err?.message || 'Unknown database error.',
+      });
+    } finally {
+      setTtSubmitting(false);
+    }
+  };
+
+  const handleRevertTimetableOverride = async (ov) => {
+    if (!supabase) return;
+    setBusyId(ov.id);
+    try {
+      const { error } = await supabase
+        .from('timetable_overrides')
+        .delete()
+        .eq('id', ov.id);
+      if (error) throw error;
+      await Promise.all([
+        onDataChanged('timetable_overrides'),
+        fetchAdminLists(),
+      ]);
+      onToast({
+        type: 'success',
+        title: 'Override reverted',
+        message: 'Default timetable slot restored.',
+      });
+    } catch (err) {
+      onToast({
+        type: 'error',
+        title: 'Could not revert override',
+        message: err?.message,
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
@@ -590,6 +729,19 @@ export default function AdminStudioModal({
             >
               {pendingNotes.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('timetable')}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+              activeTab === 'timetable'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+            }`}
+          >
+            <CalendarRange className="h-4 w-4" />
+            <span>Weekly Timetable</span>
           </button>
         </div>
 
@@ -1410,6 +1562,228 @@ export default function AdminStudioModal({
                   </>
                 )}
               </form>
+            </div>
+          )}
+
+          {/* TAB 5: WEEKLY TIMETABLE OVERRIDES */}
+          {activeTab === 'timetable' && (
+            <div className="space-y-8">
+              <form
+                onSubmit={handleAddTimetableOverride}
+                className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#090D16]/70 p-4"
+              >
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Authorize Weekly Timetable Change
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Override, cancel, or add an extra class for a specific date without altering the base semester schedule
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                      Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={ttDate}
+                      onChange={(e) => setTtDate(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 font-mono text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                      Action *
+                    </label>
+                    <select
+                      value={ttAction}
+                      onChange={(e) => setTtAction(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                    >
+                      <option value="modified">Modified (Swap / Update)</option>
+                      <option value="cancelled">Cancelled</option>
+                      <option value="extra_class">Extra Class</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                      Batch *
+                    </label>
+                    <select
+                      value={ttBatch}
+                      onChange={(e) => setTtBatch(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 font-mono text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                    >
+                      {BATCH_OPTIONS.map((b) => (
+                        <option key={b} value={b}>
+                          {b === 'ALL' ? 'ALL (Full Class)' : `Batch ${b}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                      Time Slot *
+                    </label>
+                    <select
+                      value={ttSlotChoice}
+                      onChange={(e) => setTtSlotChoice(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 font-mono text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                    >
+                      {STANDARD_TIME_SLOTS.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {slot}
+                        </option>
+                      ))}
+                      <option value="__custom__">Custom time slot...</option>
+                    </select>
+
+                    {ttSlotChoice === '__custom__' && (
+                      <input
+                        type="text"
+                        required
+                        value={ttCustomSlot}
+                        onChange={(e) => setTtCustomSlot(e.target.value)}
+                        placeholder="e.g., 4:10 PM – 5:00 PM"
+                        className="mt-2 w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                      Subject Name {ttAction === 'cancelled' ? '(Optional)' : '*'}
+                    </label>
+                    <input
+                      type="text"
+                      required={ttAction !== 'cancelled'}
+                      value={ttSubjectName}
+                      onChange={(e) => setTtSubjectName(e.target.value)}
+                      placeholder={
+                        ttAction === 'cancelled'
+                          ? 'Auto-detects slot or enter subject'
+                          : 'e.g., Classical and Quantum Physics'
+                      }
+                      className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    Reason / Note
+                  </label>
+                  <input
+                    type="text"
+                    value={ttNote}
+                    onChange={(e) => setTtNote(e.target.value)}
+                    placeholder="e.g., Swapped with Physics or Prof on leave"
+                    className="w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={ttSubmitting}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                  >
+                    {ttSubmitting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    <span>Authorize Override</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Active Overrides List */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Active Overrides (Current &amp; Next Week · {weekOverrides.length})
+                </h3>
+
+                {studioLoading ? (
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Loading schedule overrides...</span>
+                  </div>
+                ) : weekOverrides.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-slate-400">
+                    No weekly overrides set. Default UVCE timetable is active.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#090D16]/50">
+                    {weekOverrides.map((ov) => {
+                      const badgeStyle =
+                        ov.action_type === 'cancelled'
+                          ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
+                          : ov.action_type === 'modified'
+                            ? 'bg-amber-500/20 text-amber-200 border-amber-500/40'
+                            : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/40';
+
+                      return (
+                        <div
+                          key={ov.id}
+                          className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-slate-200">
+                                {formatDateShort(ov.override_date)}
+                              </span>
+                              <span className="font-mono text-xs text-slate-400">
+                                {ov.slot_time}
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeStyle}`}
+                              >
+                                {ov.action_type}
+                              </span>
+                              <span className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                                {ov.batch}
+                              </span>
+                            </div>
+
+                            <p className="text-sm font-semibold text-white">
+                              {ov.subject_name}
+                            </p>
+
+                            {ov.note && (
+                              <p className="text-xs text-slate-400">
+                                Note: {ov.note}
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRevertTimetableOverride(ov)}
+                            disabled={busyId === ov.id}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            {busyId === ov.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            )}
+                            <span>Revert / Delete</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

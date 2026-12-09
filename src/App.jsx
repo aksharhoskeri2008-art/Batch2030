@@ -45,6 +45,7 @@ export default function App() {
   const [isAdminStudioOpen, setIsAdminStudioOpen] = useState(false);
   const [isSubmitNoteOpen, setIsSubmitNoteOpen] = useState(false);
   const [openSubmitAfterAuth, setOpenSubmitAfterAuth] = useState(false);
+  const [timetableVersion, setTimetableVersion] = useState(0);
   const [toasts, setToasts] = useState([]);
 
   const {
@@ -145,6 +146,17 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const handleStudioDataChanged = useCallback(
+    async (tableName) => {
+      if (tableName === 'timetable_overrides') {
+        setTimetableVersion((v) => v + 1);
+        return;
+      }
+      await refreshTable(tableName);
+    },
+    [refreshTable]
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-[#090D16] text-slate-100">
       <Navbar
@@ -205,6 +217,7 @@ export default function App() {
                 notesVault={notes}
                 totalLogsCount={totalLogsCount}
                 totalNotesCount={totalNotesCount}
+                timetableVersion={timetableVersion}
                 searchQuery={debouncedSearchQuery}
                 onNavigateToSubject={handleNavigateToSubject}
                 onSwitchTab={handleTabChange}
@@ -310,7 +323,7 @@ export default function App() {
             profile={profile}
             subjects={subjects}
             classLogs={classLogs}
-            onDataChanged={refreshTable}
+            onDataChanged={handleStudioDataChanged}
             onToast={addToast}
           />
         </Suspense>

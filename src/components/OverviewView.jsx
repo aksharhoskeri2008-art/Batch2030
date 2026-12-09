@@ -21,6 +21,7 @@ import {
   formatDateShort,
   getSubjectMap,
 } from '../utils/formatters';
+import WeeklyTimetableSection from './WeeklyTimetableSection';
 
 function EmptyStateCard({ icon: Icon, title, description }) {
   return (
@@ -44,6 +45,7 @@ export default function OverviewView({
   notesVault,
   totalLogsCount,
   totalNotesCount,
+  timetableVersion,
   searchQuery,
   onNavigateToSubject,
   onSwitchTab,
@@ -273,6 +275,9 @@ export default function OverviewView({
           </p>
         </div>
       </section>
+
+      {/* Weekly Timetable Section */}
+      <WeeklyTimetableSection timetableVersion={timetableVersion} />
 
       {/* Latest In Class Feed */}
       <section aria-label="Latest In Class">
