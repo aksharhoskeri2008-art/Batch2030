@@ -1,3 +1,8 @@
+import { OFFICIAL_SUBJECTS_LIST } from '../data/syllabusData';
+
+export const SYLLABUS_PROGRESS_STORAGE_KEY = 'classhub_syllabus_progress_v1';
+export const BATCH_STORAGE_KEY = 'classhub_selected_batch';
+
 export function toDateOnly(value) {
   if (!value) return '';
   return String(value).slice(0, 10);
@@ -52,18 +57,127 @@ export function getSubjectMap(subjects) {
   }, {});
 }
 
+export function readSyllabusProgressMap() {
+  try {
+    const raw = window.localStorage.getItem(SYLLABUS_PROGRESS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function computeSyllabusStats(progressMap = readSyllabusProgressMap()) {
+  let totalItems = 0;
+  let completedItems = 0;
+  const perSubject = [];
+
+  for (const sub of OFFICIAL_SUBJECTS_LIST) {
+    const mods = sub.modules || [];
+    if (mods.length === 0) continue;
+    const done = mods.filter((m) => Boolean(progressMap[m.id])).length;
+    totalItems += mods.length;
+    completedItems += done;
+    perSubject.push({
+      code: sub.code,
+      shortName: sub.shortName,
+      name: sub.name,
+      completed: done,
+      total: mods.length,
+      percentage: Math.round((done / mods.length) * 100),
+      accentColor: sub.accentColor,
+    });
+  }
+
+  const percentage =
+    totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+
+  return {
+    totalItems,
+    completedItems,
+    percentage,
+    perSubject,
+  };
+}
+
+export function parseSlotRangeMinutes(slotTime) {
+  if (!slotTime) return null;
+  const parts = String(slotTime).split(/[–—-]/);
+  if (parts.length < 2) return null;
+
+  const parseSide = (str, fallbackMeridiem) => {
+    const m = str.trim().match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    const mer = (m[3] || fallbackMeridiem || 'AM').toUpperCase();
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  };
+
+  const endMeridiemMatch = parts[1].match(/(AM|PM)/i);
+  const startMeridiemMatch = parts[0].match(/(AM|PM)/i);
+  const startMin = parseSide(
+    parts[0],
+    startMeridiemMatch?.[1] || endMeridiemMatch?.[1]
+  );
+  const endMin = parseSide(
+    parts[1],
+    endMeridiemMatch?.[1] || startMeridiemMatch?.[1]
+  );
+
+  if (startMin === null || endMin === null) return null;
+  return { startMin, endMin };
+}
+
+export function getHighlightedSlotId(slots, isToday) {
+  if (!isToday || !slots || slots.length === 0) return null;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  // Prefer ongoing class first (skip cancelled)
+  for (const s of slots) {
+    if (s.overrideStatus === 'cancelled') continue;
+    const range = parseSlotRangeMinutes(s.timeSlot);
+    if (range && nowMin >= range.startMin && nowMin <= range.endMin) {
+      return s.id;
+    }
+  }
+
+  // Otherwise next upcoming class today (skip cancelled)
+  for (const s of slots) {
+    if (s.overrideStatus === 'cancelled') continue;
+    const range = parseSlotRangeMinutes(s.timeSlot);
+    if (range && range.startMin >= nowMin) {
+      return s.id;
+    }
+  }
+
+  // If all today's classes have ended, highlight the first active class of the day as focus
+  const firstActive = slots.find((s) => s.overrideStatus !== 'cancelled');
+  return firstActive ? firstActive.id : null;
+}
+
 export const MATERIAL_TYPE_STYLES = {
-  Notes: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-  Slides: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-  PYQ: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  Lab: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  'Important Qs': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+  Notes:
+    'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/50',
+  Slides:
+    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/50',
+  PYQ: 'bg-[#FFF7E8] text-[#734A00] border-[#FDE6BD] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:border-[#4A3B22]',
+  Lab: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/50',
+  'Important Qs':
+    'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/50',
 };
 
 export const ANNOUNCEMENT_TAG_STYLES = {
-  Exam: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  Lab: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  Assignment: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  Pinned: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-  Notice: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+  Exam: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/50',
+  Lab: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/50',
+  Assignment:
+    'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/50',
+  Pinned:
+    'bg-[#FFF7E8] text-[#734A00] border-[#FDE6BD] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:border-[#4A3B22]',
+  Notice:
+    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/50',
 };

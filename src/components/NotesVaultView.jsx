@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   ChevronDown,
   ExternalLink,
+  Eye,
   FolderKanban,
   Loader2,
   Plus,
@@ -39,6 +40,7 @@ export default function NotesVaultView({
   debouncedSearchQuery,
   onSearchChange,
   onOpenSubmitNote,
+  onPreviewResource,
 }) {
   const [selectedModule, setSelectedModule] = useState('ALL');
   const [selectedType, setSelectedType] = useState('ALL');
@@ -107,45 +109,47 @@ export default function NotesVaultView({
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
-            <FolderKanban className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE6BD] bg-[#FFF7E8] px-3 py-1 text-xs font-semibold text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]">
+            <FolderKanban className="h-3.5 w-3.5 text-[#F5A623]" />
             <span>Curated Study Material</span>
-          </div>
-          <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          </span>
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0] sm:text-[26px]">
             Notes &amp; PYQ Vault
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[#737373] dark:text-[#A19E95]">
             Approved module-wise notes, faculty slides, lab manuals, and previous-year papers.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="font-mono text-xs text-slate-400">
-            <strong className="text-white">{filteredNotes.length}</strong> of{' '}
-            {totalNotesCount ?? notesVault.length} approved resources
+          <div className="tabular-nums font-mono text-xs text-[#737373] dark:text-[#A19E95]">
+            <strong className="text-[#131313] dark:text-[#F5F4F0]">
+              {filteredNotes.length}
+            </strong>{' '}
+            of {totalNotesCount ?? notesVault.length} approved resources
           </div>
           <button
             type="button"
             onClick={onOpenSubmitNote}
-            className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-all hover:brightness-110"
+            className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#131313] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#2A2A2A] dark:bg-[#FFCD71] dark:text-[#131313] dark:hover:bg-[#F5A623]"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-[#FFCD71] dark:text-[#131313]" />
             <span>Submit a Note</span>
           </button>
         </div>
       </div>
 
       {/* Filters Panel */}
-      <div className="glass-card space-y-4 rounded-2xl p-4">
+      <div className="bento-card space-y-4 rounded-2xl p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#8A877F]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search notes, PYQs, uploaders, or topics..."
-              className="w-full rounded-xl border border-white/[0.08] bg-[#090D16]/80 py-2.5 pl-9 pr-4 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              className="w-full rounded-full border border-[#E8E5DF] bg-[#FBFBF9] py-2.5 pl-10 pr-4 text-sm text-[#131313] placeholder-[#737373] focus:border-[#F5A623] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF7E8] dark:border-[#322F28] dark:bg-[#161512] dark:text-[#F5F4F0] dark:placeholder-[#8A877F] dark:focus:bg-[#161512] dark:focus:ring-[#2B2316]"
             />
           </div>
 
@@ -153,7 +157,7 @@ export default function NotesVaultView({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#EFECE6] bg-[#FBFBF9] px-3.5 py-2.5 text-xs font-semibold text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Filters</span>
@@ -164,7 +168,7 @@ export default function NotesVaultView({
         {/* Subject Pills */}
         {displaySubjects.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#A19E95]">
               Subject
             </span>
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
@@ -173,8 +177,8 @@ export default function NotesVaultView({
                 onClick={() => onSubjectChange('ALL')}
                 className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                   selectedSubject === 'ALL'
-                    ? 'border-indigo-500/50 bg-indigo-500/20 text-white'
-                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                    ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                    : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                 }`}
               >
                 All Subjects
@@ -188,17 +192,9 @@ export default function NotesVaultView({
                     onClick={() => onSubjectChange(sub.code)}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                       active
-                        ? 'text-white'
-                        : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                        ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                        : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                     }`}
-                    style={
-                      active
-                        ? {
-                            borderColor: `${sub.accentColor}77`,
-                            backgroundColor: `${sub.accentColor}26`,
-                          }
-                        : undefined
-                    }
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -218,7 +214,7 @@ export default function NotesVaultView({
         {/* Module & Material Type Pills */}
         <div className="grid gap-4 pt-1 lg:grid-cols-2">
           <div className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#A19E95]">
               Module
             </span>
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -227,8 +223,8 @@ export default function NotesVaultView({
                 onClick={() => setSelectedModule('ALL')}
                 className={`shrink-0 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-all ${
                   selectedModule === 'ALL'
-                    ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
-                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                    ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                    : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                 }`}
               >
                 All
@@ -240,8 +236,8 @@ export default function NotesVaultView({
                   onClick={() => setSelectedModule(mod)}
                   className={`shrink-0 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition-all ${
                     selectedModule === mod
-                      ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                      ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                      : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                   }`}
                 >
                   {mod}
@@ -251,7 +247,7 @@ export default function NotesVaultView({
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#A19E95]">
               Material Type
             </span>
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -260,8 +256,8 @@ export default function NotesVaultView({
                 onClick={() => setSelectedType('ALL')}
                 className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
                   selectedType === 'ALL'
-                    ? 'border-indigo-500/50 bg-indigo-500/20 text-white'
-                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                    ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                    : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                 }`}
               >
                 All Types
@@ -274,7 +270,7 @@ export default function NotesVaultView({
                   className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
                     selectedType === type
                       ? MATERIAL_TYPE_STYLES[type]
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                      : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                   }`}
                 >
                   {type}
@@ -287,29 +283,29 @@ export default function NotesVaultView({
 
       {/* Empty States or Resource Cards Grid */}
       {notesVault.length === 0 ? (
-        <div className="glass-card flex flex-col items-center justify-center rounded-2xl border-dashed border-white/[0.12] px-6 py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
+        <div className="bento-card flex flex-col items-center justify-center rounded-2xl border-dashed border-[#E8E5DF] px-6 py-12 text-center dark:border-[#322F28]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF7E8] text-[#F5A623] ring-1 ring-[#FFCD71]/60 dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]">
             <FolderKanban className="h-6 w-6" />
           </div>
-          <h2 className="mt-3.5 text-base font-bold text-white">
+          <h2 className="mt-3.5 text-base font-bold text-[#131313] dark:text-[#F5F4F0]">
             No approved notes yet
           </h2>
-          <p className="mt-1 max-w-md text-sm text-slate-400">
+          <p className="mt-1 max-w-md text-sm text-[#737373] dark:text-[#A19E95]">
             Approved module notes, lecture slides, lab manuals, and PYQs from Supabase will appear here once uploaded and verified.
           </p>
         </div>
       ) : filteredNotes.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center">
-          <p className="text-base font-semibold text-white">
+        <div className="bento-card rounded-2xl p-10 text-center">
+          <p className="text-base font-semibold text-[#131313] dark:text-[#F5F4F0]">
             No matching study resources found
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[#737373] dark:text-[#A19E95]">
             Try another module, material type, or reset filters.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.1]"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#FFF7E8] px-4 py-2 text-xs font-semibold text-[#734A00] ring-1 ring-[#FFCD71] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset Filters</span>
@@ -318,15 +314,13 @@ export default function NotesVaultView({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredNotes.map((item) => {
-            const sub = subjectMap[item.subjectCode];
-            const accent = item.accentColor || sub?.accentColor || '#6366F1';
             const typeBadgeStyle =
               MATERIAL_TYPE_STYLES[item.type] || MATERIAL_TYPE_STYLES.Notes;
 
             return (
               <article
                 key={item.id}
-                className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-5"
+                className="bento-card bento-card-hover flex flex-col justify-between rounded-2xl p-5"
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,64 +330,76 @@ export default function NotesVaultView({
                       >
                         {item.type}
                       </span>
-                      <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-300">
+                      <span className="rounded-md border border-[#EFECE6] bg-[#F6F6F3] px-2 py-0.5 font-mono text-[11px] font-medium text-[#737373] dark:border-[#2C2A24] dark:bg-[#25231F] dark:text-[#A19E95]">
                         {item.module}
                       </span>
                     </div>
 
-                    <span
-                      className="rounded-md px-2 py-0.5 font-mono text-[11px] font-bold"
-                      style={{
-                        backgroundColor: `${accent}1F`,
-                        color: accent,
-                      }}
-                    >
+                    <span className="rounded-md bg-[#FFF7E8] px-2 py-0.5 font-mono text-[11px] font-bold text-[#734A00] ring-1 ring-[#FDE6BD] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]">
                       {item.subjectCode}
                     </span>
                   </div>
 
-                  <h3 className="mt-3 text-base font-bold leading-snug text-white">
+                  <h3 className="mt-3 text-base font-bold leading-snug text-[#131313] dark:text-[#F5F4F0]">
                     {item.title}
                   </h3>
                   {item.description && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#737373] dark:text-[#A19E95]">
                       {item.description}
                     </p>
                   )}
                 </div>
 
-                <div className="mt-4 space-y-3 border-t border-white/[0.06] pt-3.5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="mt-4 space-y-3 border-t border-[#EFECE6] pt-3.5 dark:border-[#2C2A24]">
+                  <div className="flex items-center justify-between text-xs text-[#737373] dark:text-[#A19E95]">
                     <span className="inline-flex items-center gap-1.5 truncate">
-                      <User className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <User className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{item.uploader}</span>
                       {item.verified && (
                         <BadgeCheck
                           title="Approved resource"
-                          className="h-3.5 w-3.5 shrink-0 text-cyan-400"
+                          className="h-3.5 w-3.5 shrink-0 text-[#25CD25]"
                         />
                       )}
                     </span>
                     {item.uploadedAt && (
-                      <span className="shrink-0 font-mono text-[11px] text-slate-500">
+                      <span className="shrink-0 font-mono text-[11px]">
                         {formatDateShort(item.uploadedAt)}
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-slate-500">
+                    <span className="font-mono text-[11px] text-[#737373] dark:text-[#A19E95]">
                       {item.sizeLabel || 'Study Resource'}
                     </span>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-300 ring-1 ring-indigo-500/30 transition-all hover:bg-indigo-500 hover:text-white"
-                    >
-                      <span>Open Resource</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+                    <div className="flex items-center gap-1.5">
+                      {onPreviewResource && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewResource({
+                              title: item.title,
+                              subtitle: `${item.subjectCode} · ${item.module} · ${item.type}`,
+                              url: item.url,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#EFECE6] bg-[#FBFBF9] px-2.5 py-2 text-xs font-semibold text-[#131313] transition-colors hover:border-[#FFCD71] hover:bg-[#FFF7E8] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#F5F4F0] dark:hover:border-[#F5A623] dark:hover:bg-[#2B2316]"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-[#F5A623]" />
+                          <span>Preview</span>
+                        </button>
+                      )}
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF7E8] px-3 py-2 text-xs font-semibold text-[#734A00] ring-1 ring-[#FFCD71]/60 transition-all hover:bg-[#FEEBC8] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22] dark:hover:bg-[#382D1C]"
+                      >
+                        <span>Open</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -408,12 +414,12 @@ export default function NotesVaultView({
             type="button"
             onClick={onLoadMoreNotes}
             disabled={loadingMoreNotes}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111827] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:border-cyan-500/50 hover:bg-cyan-500/15 hover:text-white disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#EFECE6] bg-white px-5 py-2.5 text-xs font-semibold text-[#131313] shadow-xs transition-all hover:border-[#FFCD71] hover:bg-[#FFF7E8] disabled:opacity-60 dark:border-[#2C2A24] dark:bg-[#1C1B18] dark:text-[#F5F4F0] dark:hover:border-[#F5A623] dark:hover:bg-[#2B2316]"
           >
             {loadingMoreNotes ? (
-              <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#F5A623]" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-cyan-400" />
+              <ChevronDown className="h-4 w-4 text-[#F5A623]" />
             )}
             <span>{loadingMoreNotes ? 'Loading...' : 'Load More Notes'}</span>
           </button>

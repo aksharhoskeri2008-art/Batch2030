@@ -7,6 +7,7 @@ import {
   Code2,
   Copy,
   ExternalLink,
+  Eye,
   FileText,
   Filter,
   Image as ImageIcon,
@@ -49,6 +50,7 @@ export default function ClassTrackerView({
   debouncedSearchQuery,
   onSearchChange,
   onToast,
+  onPreviewResource,
 }) {
   const [onlyWithHomework, setOnlyWithHomework] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -106,7 +108,10 @@ export default function ClassTrackerView({
       }
 
       setCopiedId(entry.id);
-      setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 2000);
+      setTimeout(
+        () => setCopiedId((prev) => (prev === entry.id ? null : prev)),
+        2000
+      );
       onToast?.({
         type: 'success',
         title: 'Copied!',
@@ -147,7 +152,6 @@ export default function ClassTrackerView({
     });
   }, [classLogs, selectedSubject, onlyWithHomework, effectiveQuery, subjectMap]);
 
-  // Group chronologically (descending date)
   const groupedByDate = useMemo(() => {
     const groups = [];
     const dateMap = new Map();
@@ -174,47 +178,49 @@ export default function ClassTrackerView({
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
-            <CalendarClock className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE6BD] bg-[#FFF7E8] px-3 py-1 text-xs font-semibold text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]">
+            <CalendarClock className="h-3.5 w-3.5 text-[#F5A623]" />
             <span>What Was Done in Class</span>
-          </div>
-          <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          </span>
+          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0] sm:text-[26px]">
             Daily Class Tracker
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Chronological log of topics taught, board photos, and homework deadlines.
+          <p className="mt-1 text-sm text-[#737373] dark:text-[#A19E95]">
+            Chronological log of topics taught, resource links, and homework deadlines.
           </p>
         </div>
 
-        <div className="font-mono text-xs text-slate-400">
-          Showing <span className="font-bold text-white">{filteredLogs.length}</span>{' '}
+        <div className="tabular-nums font-mono text-xs text-[#737373] dark:text-[#A19E95]">
+          Showing{' '}
+          <span className="font-bold text-[#131313] dark:text-[#F5F4F0]">
+            {filteredLogs.length}
+          </span>{' '}
           of {totalLogsCount ?? classLogs.length} sessions
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="glass-card space-y-4 rounded-2xl p-4">
+      <div className="bento-card space-y-4 rounded-2xl p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          {/* Keyword Search */}
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#8A877F]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Filter by topic, keyword, or homework..."
-              className="w-full rounded-xl border border-white/[0.08] bg-[#090D16]/80 py-2.5 pl-9 pr-4 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-full border border-[#E8E5DF] bg-[#FBFBF9] py-2.5 pl-10 pr-4 text-sm text-[#131313] placeholder-[#737373] focus:border-[#F5A623] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFF7E8] dark:border-[#322F28] dark:bg-[#161512] dark:text-[#F5F4F0] dark:placeholder-[#8A877F] dark:focus:bg-[#161512] dark:focus:ring-[#2B2316]"
             />
           </div>
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1 md:w-56">
-              <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#8A877F]" />
               <select
                 value={selectedSubject}
                 onChange={(e) => onSubjectChange(e.target.value)}
                 aria-label="Filter by subject"
-                className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#090D16]/80 py-2.5 pl-9 pr-8 text-sm text-slate-100 focus:border-indigo-500/60 focus:outline-none"
+                className="w-full appearance-none rounded-xl border border-[#E8E5DF] bg-[#FBFBF9] py-2.5 pl-9 pr-8 text-sm text-[#131313] focus:border-[#F5A623] focus:bg-white focus:outline-none dark:border-[#322F28] dark:bg-[#161512] dark:text-[#F5F4F0] dark:focus:bg-[#161512]"
               >
                 <option value="ALL">All Subjects</option>
                 {displaySubjects.map((sub) => (
@@ -230,8 +236,8 @@ export default function ClassTrackerView({
               onClick={() => setOnlyWithHomework((prev) => !prev)}
               className={`whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-all ${
                 onlyWithHomework
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                  : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20'
+                  ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                  : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
               }`}
             >
               Homework Only
@@ -246,7 +252,7 @@ export default function ClassTrackerView({
                   setOnlyWithHomework(false);
                 }}
                 title="Reset all filters"
-                className="inline-flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08]"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#EFECE6] bg-[#FBFBF9] px-3 py-2.5 text-xs font-semibold text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Reset</span>
@@ -263,8 +269,8 @@ export default function ClassTrackerView({
               onClick={() => onSubjectChange('ALL')}
               className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                 selectedSubject === 'ALL'
-                  ? 'border-indigo-500/50 bg-indigo-500/20 text-white'
-                  : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                  ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                  : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
               }`}
             >
               All Subjects
@@ -278,17 +284,9 @@ export default function ClassTrackerView({
                   onClick={() => onSubjectChange(sub.code)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                     active
-                      ? 'text-white shadow-sm'
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-slate-200'
+                      ? 'border-[#FFCD71] bg-[#FFF7E8] text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                      : 'border-[#EFECE6] bg-[#FBFBF9] text-[#737373] hover:text-[#131313] dark:border-[#2C2A24] dark:bg-[#161512] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
                   }`}
-                  style={
-                    active
-                      ? {
-                          borderColor: `${sub.accentColor}77`,
-                          backgroundColor: `${sub.accentColor}26`,
-                        }
-                      : undefined
-                  }
                 >
                   <span
                     className="h-2 w-2 rounded-full"
@@ -307,23 +305,23 @@ export default function ClassTrackerView({
 
       {/* Empty States or Chronological Timeline */}
       {classLogs.length === 0 ? (
-        <div className="glass-card flex flex-col items-center justify-center rounded-2xl border-dashed border-white/[0.12] px-6 py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
+        <div className="bento-card flex flex-col items-center justify-center rounded-2xl border-dashed border-[#E8E5DF] px-6 py-12 text-center dark:border-[#322F28]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF7E8] text-[#F5A623] ring-1 ring-[#FFCD71]/60 dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]">
             <CalendarClock className="h-6 w-6" />
           </div>
-          <h2 className="mt-3.5 text-base font-bold text-white">
+          <h2 className="mt-3.5 text-base font-bold text-[#131313] dark:text-[#F5F4F0]">
             No class logs recorded yet
           </h2>
-          <p className="mt-1 max-w-md text-sm text-slate-400">
+          <p className="mt-1 max-w-md text-sm text-[#737373] dark:text-[#A19E95]">
             Daily lecture summaries, board photos, and homework assignments will show up here as soon as entries are added to Supabase.
           </p>
         </div>
       ) : groupedByDate.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center">
-          <p className="text-base font-semibold text-white">
+        <div className="bento-card rounded-2xl p-10 text-center">
+          <p className="text-base font-semibold text-[#131313] dark:text-[#F5F4F0]">
             No class sessions match your filters
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[#737373] dark:text-[#A19E95]">
             Try clearing your search keyword or switching to All Subjects.
           </p>
           {hasActiveFilters && (
@@ -334,7 +332,7 @@ export default function ClassTrackerView({
                 onSearchChange('');
                 setOnlyWithHomework(false);
               }}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.1]"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#FFF7E8] px-4 py-2 text-xs font-semibold text-[#734A00] ring-1 ring-[#FFCD71] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Filters</span>
@@ -345,95 +343,86 @@ export default function ClassTrackerView({
         <div className="space-y-8">
           {groupedByDate.map((group) => (
             <div key={group.date} className="relative">
-              {/* Date Group Header */}
-              <div className="sticky top-[116px] z-10 mb-4 flex items-center gap-3 md:top-[72px]">
-                <span className="inline-flex items-center rounded-xl border border-cyan-500/30 bg-[#0D1424]/95 px-3.5 py-1.5 font-mono text-xs font-bold text-cyan-300 shadow-md backdrop-blur-md">
+              <div className="sticky top-4 z-10 mb-4 flex items-center gap-3">
+                <span className="inline-flex items-center rounded-xl border border-[#FDE6BD] bg-[#FFF7E8] px-3.5 py-1.5 font-mono text-xs font-bold text-[#734A00] shadow-xs dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]">
                   {group.date === 'undated'
                     ? 'Recent Session'
                     : formatDateTimelineHeader(group.date)}
                 </span>
-                <div className="h-px flex-1 bg-white/[0.08]" />
+                <div className="h-px flex-1 bg-[#E8E5DF] dark:bg-[#2C2A24]" />
               </div>
 
-              {/* Timeline Items */}
               <div className="relative space-y-4 pl-5 sm:pl-7">
-                <div className="absolute bottom-2 left-1.5 top-2 w-px bg-gradient-to-b from-indigo-500/60 via-cyan-500/30 to-transparent sm:left-2.5" />
+                <div className="absolute bottom-2 left-1.5 top-2 w-px bg-[#E8E5DF] dark:bg-[#2C2A24] sm:left-2.5" />
 
                 {group.entries.map((entry) => {
                   const sub = subjectMap[entry.subjectCode];
-                  const accent = entry.accentColor || sub?.accentColor || '#6366F1';
+                  const accent = entry.accentColor || sub?.accentColor || '#F5A623';
                   const subName = entry.subjectName || sub?.name || '';
 
                   return (
                     <div key={entry.id} className="relative">
                       <span
-                        className="absolute -left-[19px] top-6 h-3 w-3 rounded-full ring-4 ring-[#090D16] sm:-left-[23px]"
+                        className="absolute -left-[19px] top-6 h-3 w-3 rounded-full ring-4 ring-[#F6F6F3] dark:ring-[#121210] sm:-left-[23px]"
                         style={{ backgroundColor: accent }}
                       />
 
-                      <article className="glass-card glass-card-hover rounded-2xl p-5">
+                      <article className="bento-card bento-card-hover rounded-2xl p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-bold"
-                              style={{
-                                borderColor: `${accent}44`,
-                                backgroundColor: `${accent}1A`,
-                                color: accent,
-                              }}
-                            >
+                            <span className="rounded-lg bg-[#FFF7E8] px-2.5 py-1 font-mono text-xs font-bold text-[#734A00] ring-1 ring-[#FDE6BD] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]">
                               {entry.subjectCode}
                             </span>
                             {subName && (
-                              <span className="text-sm font-semibold text-slate-200">
+                              <span className="text-sm font-semibold text-[#131313] dark:text-[#F5F4F0]">
                                 {subName}
                               </span>
                             )}
                             {entry.module && (
-                              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                              <span className="rounded-md border border-[#EFECE6] bg-[#F6F6F3] px-2 py-0.5 font-mono text-[11px] text-[#737373] dark:border-[#2C2A24] dark:bg-[#25231F] dark:text-[#A19E95]">
                                 {entry.module}
                               </span>
                             )}
                           </div>
 
                           {entry.timeSlot && (
-                            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-400">
-                              <Clock className="h-3.5 w-3.5 text-slate-500" />
+                            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#737373] dark:text-[#A19E95]">
+                              <Clock className="h-3.5 w-3.5" />
                               {entry.timeSlot}
                             </span>
                           )}
                         </div>
 
-                        <h3 className="mt-3 text-base font-bold text-white sm:text-lg">
+                        <h3 className="mt-3 text-base font-bold text-[#131313] dark:text-[#F5F4F0] sm:text-lg">
                           {entry.topic}
                         </h3>
                         {entry.summary && (
-                          <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+                          <p className="mt-1.5 text-sm leading-relaxed text-[#737373] dark:text-[#A19E95]">
                             {entry.summary}
                           </p>
                         )}
 
                         {entry.homework && (
-                          <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] p-3.5">
+                          <div className="mt-4 rounded-xl border border-[#FDE6BD] bg-[#FFF7E8] p-3.5 dark:border-[#4A3B22] dark:bg-[#2B2316]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                              <span className="text-xs font-bold uppercase tracking-wider text-[#734A00] dark:text-[#FFCD71]">
                                 Homework / Submission
                               </span>
                               {entry.homeworkDue && (
-                                <span className="rounded-md bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
+                                <span className="rounded-md bg-[#FFCD71]/50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#734A00] dark:bg-[#F5A623]/25 dark:text-[#FFCD71]">
                                   Due {formatDateShort(entry.homeworkDue)}
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-sm text-slate-100">
+                            <p className="mt-1 text-sm text-[#131313] dark:text-[#F5F4F0]">
                               {entry.homework}
                             </p>
                           </div>
                         )}
 
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
-                          <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                            <UserCheck className="h-3.5 w-3.5 text-slate-500" />
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFECE6] pt-3.5 dark:border-[#2C2A24]">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#737373] dark:text-[#A19E95]">
+                            <UserCheck className="h-3.5 w-3.5" />
                             Logged by {entry.loggedBy}
                           </span>
 
@@ -441,12 +430,12 @@ export default function ClassTrackerView({
                             <button
                               type="button"
                               onClick={() => handleCopyForWhatsApp(entry, subName)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-all hover:border-emerald-400/50 hover:bg-emerald-500/20"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EAFCEB] px-3 py-1.5 text-xs font-semibold text-[#178E17] transition-all hover:bg-emerald-100 dark:border-emerald-800/50 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
                             >
                               {copiedId === entry.id ? (
-                                <Check className="h-3.5 w-3.5" />
+                                <Check className="h-3.5 w-3.5 text-[#25CD25]" />
                               ) : (
-                                <Copy className="h-3.5 w-3.5" />
+                                <Copy className="h-3.5 w-3.5 text-[#25CD25]" />
                               )}
                               <span>
                                 {copiedId === entry.id ? 'Copied!' : 'Copy for WhatsApp'}
@@ -456,17 +445,38 @@ export default function ClassTrackerView({
                             {entry.resources.map((res) => {
                               const ResIcon = getResourceIcon(res.type);
                               return (
-                                <a
+                                <div
                                   key={`${entry.id}-${res.label}`}
-                                  href={res.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-cyan-300 transition-all hover:border-cyan-400/50 hover:bg-cyan-500/15"
+                                  className="inline-flex items-center overflow-hidden rounded-xl border border-[#EFECE6] bg-[#FBFBF9] dark:border-[#2C2A24] dark:bg-[#161512]"
                                 >
-                                  <ResIcon className="h-3.5 w-3.5" />
-                                  <span>{res.label}</span>
-                                  <ExternalLink className="h-3 w-3 opacity-75" />
-                                </a>
+                                  {onPreviewResource && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onPreviewResource({
+                                          title: `${entry.subjectCode} — ${entry.topic}`,
+                                          subtitle: `${formatDateShort(entry.date)} · ${res.label}`,
+                                          url: res.url,
+                                        })
+                                      }
+                                      title="Quick Preview"
+                                      className="inline-flex items-center gap-1 border-r border-[#EFECE6] px-2.5 py-1.5 text-xs font-semibold text-[#131313] transition-colors hover:bg-[#FFF7E8] dark:border-[#2C2A24] dark:text-[#F5F4F0] dark:hover:bg-[#2B2316]"
+                                    >
+                                      <Eye className="h-3.5 w-3.5 text-[#F5A623]" />
+                                      <span>Preview</span>
+                                    </button>
+                                  )}
+                                  <a
+                                    href={res.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#734A00] transition-colors hover:bg-[#FFF7E8] dark:text-[#FFCD71] dark:hover:bg-[#2B2316]"
+                                  >
+                                    <ResIcon className="h-3.5 w-3.5 text-[#F5A623]" />
+                                    <span>{res.label}</span>
+                                    <ExternalLink className="h-3 w-3 opacity-75" />
+                                  </a>
+                                </div>
                               );
                             })}
                           </div>
@@ -485,12 +495,12 @@ export default function ClassTrackerView({
                 type="button"
                 onClick={onLoadMoreLogs}
                 disabled={loadingMoreLogs}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111827] px-5 py-2.5 text-xs font-semibold text-slate-200 transition-all hover:border-indigo-500/50 hover:bg-indigo-500/15 hover:text-white disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#EFECE6] bg-white px-5 py-2.5 text-xs font-semibold text-[#131313] shadow-xs transition-all hover:border-[#FFCD71] hover:bg-[#FFF7E8] disabled:opacity-60 dark:border-[#2C2A24] dark:bg-[#1C1B18] dark:text-[#F5F4F0] dark:hover:border-[#F5A623] dark:hover:bg-[#2B2316]"
               >
                 {loadingMoreLogs ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#F5A623]" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 text-cyan-400" />
+                  <ChevronDown className="h-4 w-4 text-[#F5A623]" />
                 )}
                 <span>{loadingMoreLogs ? 'Loading...' : 'Load More Classes'}</span>
               </button>

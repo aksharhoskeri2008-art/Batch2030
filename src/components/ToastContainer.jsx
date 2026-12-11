@@ -15,28 +15,32 @@ export default function ToastContainer({ toasts, onDismiss }) {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border p-3.5 shadow-2xl backdrop-blur-xl transition-all ${
+            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border p-3.5 shadow-lg backdrop-blur-md transition-all ${
               isError
-                ? 'border-rose-500/40 bg-[#1B1018]/95 text-rose-100'
-                : 'border-emerald-500/35 bg-[#0D1B1A]/95 text-emerald-100'
+                ? 'border-rose-200 bg-white text-[#131313] dark:border-red-900/50 dark:bg-[#1C1B18] dark:text-[#F5F4F0]'
+                : 'border-[#FDE6BD] bg-white text-[#131313] dark:border-[#4A3B22] dark:bg-[#1C1B18] dark:text-[#F5F4F0]'
             }`}
           >
             {isError ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B01212] dark:text-[#F87171]" />
             ) : (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#25CD25]" />
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold">{toast.title}</p>
+              <p className="text-xs font-bold text-[#131313] dark:text-[#F5F4F0]">
+                {toast.title}
+              </p>
               {toast.message && (
-                <p className="mt-0.5 text-xs text-slate-300">{toast.message}</p>
+                <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A19E95]">
+                  {toast.message}
+                </p>
               )}
             </div>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded-md p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-md p-0.5 text-[#737373] hover:bg-[#F6F6F3] hover:text-[#131313] dark:text-[#A19E95] dark:hover:bg-[#25231F] dark:hover:text-[#F5F4F0]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

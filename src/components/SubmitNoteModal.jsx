@@ -5,6 +5,9 @@ import { supabase } from '../lib/supabaseClient';
 const MODULE_NUMBERS = [1, 2, 3, 4, 5, 6];
 const MATERIAL_TYPES = ['Notes', 'Slides', 'PYQ', 'Lab', 'Important Qs'];
 
+const fieldClass =
+  'w-full rounded-xl border border-[#E8E5DF] bg-[#FBFBF9] px-3 py-2.5 text-sm text-[#131313] placeholder-[#737373] focus:border-[#F5A623] focus:bg-white focus:outline-none dark:border-[#322F28] dark:bg-[#161512] dark:text-[#F5F4F0] dark:placeholder-[#8A877F] dark:focus:bg-[#161512]';
+
 export default function SubmitNoteModal({
   isOpen,
   onClose,
@@ -86,55 +89,55 @@ export default function SubmitNoteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#131313]/35 p-4 backdrop-blur-[2px] dark:bg-black/65"
       role="dialog"
       aria-modal="true"
       aria-labelledby="submit-note-modal-title"
     >
-      <div className="glass-card relative w-full max-w-lg rounded-2xl p-6 shadow-2xl">
+      <div className="bento-card relative w-full max-w-lg rounded-2xl p-6 shadow-xl">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close submit note modal"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+          className="absolute right-4 top-4 rounded-xl p-1.5 text-[#737373] transition-colors hover:bg-[#F6F6F3] hover:text-[#131313] dark:text-[#A19E95] dark:hover:bg-[#25231F] dark:hover:text-[#F5F4F0]"
         >
           <X className="h-5 w-5" />
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 text-cyan-300 ring-1 ring-cyan-500/30">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FFCD71] to-[#F5A623] text-[#734A00]">
             <UploadCloud className="h-5 w-5" />
           </div>
           <div>
             <h2
               id="submit-note-modal-title"
-              className="text-lg font-bold text-white"
+              className="text-lg font-bold text-[#131313] dark:text-[#F5F4F0]"
             >
               Submit a Note
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#737373] dark:text-[#A19E95]">
               Reviewed by an Admin/CR before appearing in the Notes Vault
             </p>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-[#B01212] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {subjects.length === 0 ? (
-          <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
-            No subjects have been added yet. An Admin/CR needs to add at least one subject before notes can be submitted.
+          <div className="mt-5 rounded-xl border border-[#FDE6BD] bg-[#FFF7E8] p-4 text-xs text-[#734A00] dark:border-[#4A3B22] dark:bg-[#2B2316] dark:text-[#FFCD71]">
+            No subjects have been added to Supabase yet. An Admin/CR needs to add at least one subject in Admin Studio before notes can be submitted.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label
                 htmlFor="note-subject"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]"
               >
                 Subject *
               </label>
@@ -143,7 +146,7 @@ export default function SubmitNoteModal({
                 required
                 value={subjectId}
                 onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full rounded-xl border border-white/[0.1] bg-[#090D16] px-3 py-2.5 text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                className={fieldClass}
               >
                 {subjects.map((sub) => (
                   <option key={sub.id} value={sub.id}>
@@ -157,7 +160,7 @@ export default function SubmitNoteModal({
               <div>
                 <label
                   htmlFor="note-module"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]"
                 >
                   Module (1–6) *
                 </label>
@@ -166,7 +169,7 @@ export default function SubmitNoteModal({
                   required
                   value={moduleNo}
                   onChange={(e) => setModuleNo(e.target.value)}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#090D16] px-3 py-2.5 font-mono text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                  className={`${fieldClass} font-mono`}
                 >
                   {MODULE_NUMBERS.map((num) => (
                     <option key={num} value={String(num)}>
@@ -179,7 +182,7 @@ export default function SubmitNoteModal({
               <div>
                 <label
                   htmlFor="note-type"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]"
                 >
                   Material Type *
                 </label>
@@ -188,7 +191,7 @@ export default function SubmitNoteModal({
                   required
                   value={materialType}
                   onChange={(e) => setMaterialType(e.target.value)}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#090D16] px-3 py-2.5 text-sm text-white focus:border-indigo-500/60 focus:outline-none"
+                  className={fieldClass}
                 >
                   {MATERIAL_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -202,7 +205,7 @@ export default function SubmitNoteModal({
             <div>
               <label
                 htmlFor="note-title"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]"
               >
                 Title *
               </label>
@@ -213,19 +216,19 @@ export default function SubmitNoteModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Module 2 Quantum Mechanics Handwritten Notes"
-                className="w-full rounded-xl border border-white/[0.1] bg-[#090D16] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
+                className={fieldClass}
               />
             </div>
 
             <div>
               <label
                 htmlFor="note-url"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]"
               >
                 Google Drive / Resource URL *
               </label>
               <div className="relative">
-                <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#8A877F]" />
                 <input
                   id="note-url"
                   type="url"
@@ -233,25 +236,27 @@ export default function SubmitNoteModal({
                   value={resourceUrl}
                   onChange={(e) => setResourceUrl(e.target.value)}
                   placeholder="https://drive.google.com/..."
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#090D16] py-2.5 pl-9 pr-3.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500/60 focus:outline-none"
+                  className={`${fieldClass} pl-9`}
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#EFECE6] pt-4 dark:border-[#2C2A24]">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-white/[0.1] px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.05]"
+                className="rounded-xl border border-[#EFECE6] px-4 py-2 text-xs font-semibold text-[#737373] hover:bg-[#F6F6F3] hover:text-[#131313] dark:border-[#2C2A24] dark:text-[#A19E95] dark:hover:bg-[#25231F] dark:hover:text-[#F5F4F0]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 hover:brightness-110 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#131313] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-60 dark:bg-[#FFCD71] dark:text-[#131313] dark:hover:bg-[#F5A623]"
               >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {submitting && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FFCD71] dark:text-[#131313]" />
+                )}
                 <span>{submitting ? 'Submitting...' : 'Submit for Approval'}</span>
               </button>
             </div>

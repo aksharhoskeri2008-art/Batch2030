@@ -1,577 +1,1007 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  BookMarked,
+  ArrowUpRight,
   BookOpen,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardList,
-  ExternalLink,
-  FileCheck2,
-  FolderOpen,
-  GraduationCap,
-  Layers,
+  Calendar,
+  Clock,
+  FileText,
   Megaphone,
-  Pin,
-  Sparkles,
-  UserCheck,
+  Plus,
+  TrendingUp,
 } from 'lucide-react';
 import {
-  ANNOUNCEMENT_TAG_STYLES,
-  formatDateShort,
-  getSubjectMap,
-} from '../utils/formatters';
+  BATCH_OPTIONS,
+  getTodayDayName,
+  getWeekDays,
+  mergeDaySchedule,
+  toLocalIso,
+} from '../data/defaultTimetable';
+import { OFFICIAL_SUBJECTS_LIST } from '../data/syllabusData';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 import {
-  OFFICIAL_SUBJECTS_LIST,
-  SYLLABUS_DATA,
-} from '../data/syllabusData';
-import WeeklyTimetableSection from './WeeklyTimetableSection';
+  ANNOUNCEMENT_TAG_STYLES,
+  computeSyllabusStats,
+  formatDateShort,
+  getHighlightedSlotId,
+  toDateOnly,
+} from '../utils/formatters';
 
-function EmptyStateCard({ icon: Icon, title, description }) {
+const OVERRIDE_COLUMNS =
+  'id, override_date, slot_time, action_type, subject_name, batch, note, updated_by, created_at';
+
+function SemicircleGauge({ percentage }) {
+  const clamped = Math.max(0, Math.min(100, percentage));
+  const radius = 56;
+  const circumference = Math.PI * radius;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
   return (
-    <div className="glass-card flex flex-col items-center justify-center rounded-2xl border-dashed border-white/[0.12] px-6 py-10 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/[0.04] text-slate-400 ring-1 ring-white/[0.08]">
-        <Icon className="h-5 w-5" />
+    <div className="relative mx-auto flex flex-col items-center">
+      <svg
+        viewBox="0 0 140 82"
+        className="h-24 w-40 overflow-visible"
+        aria-label={`Syllabus progress ${clamped}%`}
+      >
+        <defs>
+          <linearGradient id="syllabusGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#FFCD71" />
+            <stop offset="100%" stopColor="#F5A623" />
+          </linearGradient>
+        </defs>
+        {/* Background track */}
+        <path
+          d="M 14 70 A 56 56 0 0 1 126 70"
+          fill="none"
+          strokeWidth="12"
+          strokeLinecap="round"
+          className="stroke-[#FFF5E0] transition-colors duration-200 dark:stroke-[#2C2820]"
+        />
+        {/* Active arc */}
+        <path
+          d="M 14 70 A 56 56 0 0 1 126 70"
+          fill="none"
+          stroke="url(#syllabusGaugeGrad)"
+          strokeWidth="12"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className="transition-all duration-500 ease-out"
+        />
+      </svg>
+      <div className="-mt-9 text-center">
+        <span className="tabular-nums text-3xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+          {clamped}%
+        </span>
       </div>
-      <h3 className="mt-3 text-sm font-bold text-white">{title}</h3>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-400">
-        {description}
-      </p>
+    </div>
+  );
+}
+
+function WeeklyActivityChart({ classLogs, notesVault }) {
+  const series = useMemo(() => {
+    const now = new Date();
+    const dayIdx = now.getDay();
+    const diffToMon = dayIdx === 0 ? -6 : 1 - dayIdx;
+    const currentMon = new Date(now);
+    currentMon.setHours(0, 0, 0, 0);
+    currentMon.setDate(now.getDate() + diffToMon);
+
+    const weeks = [];
+    for (let i = 6; i >= 0; i--) {
+      const start = new Date(currentMon);
+      start.setDate(currentMon.getDate() - i * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      const startIso = toLocalIso(start);
+      const endIso = toLocalIso(end);
+      const label = start.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+
+      const logsInWeek = classLogs.filter((l) => {
+        const d = toDateOnly(l.date);
+        return d && d >= startIso && d <= endIso;
+      }).length;
+
+      const notesInWeek = notesVault.filter((n) => {
+        const d = toDateOnly(n.uploadedAt);
+        return d && d >= startIso && d <= endIso;
+      }).length;
+
+      weeks.push({
+        label,
+        total: logsInWeek + notesInWeek,
+        logs: logsInWeek,
+        notes: notesInWeek,
+      });
+    }
+    return weeks;
+  }, [classLogs, notesVault]);
+
+  const maxVal = Math.max(4, ...series.map((s) => s.total));
+  const width = 420;
+  const height = 148;
+  const padLeft = 24;
+  const padRight = 14;
+  const padTop = 14;
+  const padBottom = 26;
+  const innerW = width - padLeft - padRight;
+  const innerH = height - padTop - padBottom;
+
+  const points = series.map((pt, idx) => {
+    const x = padLeft + (idx / Math.max(1, series.length - 1)) * innerW;
+    const y = padTop + innerH - (pt.total / maxVal) * innerH;
+    return { ...pt, x, y };
+  });
+
+  const linePath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(' ');
+
+  const areaPath =
+    points.length > 0
+      ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(
+          padTop + innerH
+        ).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + innerH).toFixed(
+          1
+        )} Z`
+      : '';
+
+  const totalLast7Weeks = series.reduce((sum, s) => sum + s.total, 0);
+
+  return (
+    <div className="bento-card flex flex-col justify-between rounded-2xl p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+            Weekly Activity
+          </h3>
+          <p className="text-xs text-[#737373] dark:text-[#A19E95]">
+            Class logs &amp; approved notes across the last 7 weeks
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#EAFCEB] px-2.5 py-1 font-mono text-xs font-semibold text-[#178E17] dark:bg-emerald-950/60 dark:text-emerald-300">
+          <TrendingUp className="h-3.5 w-3.5 text-[#25CD25]" />
+          <span className="tabular-nums">{totalLast7Weeks} total</span>
+        </span>
+      </div>
+
+      <div className="mt-3">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-36 w-full overflow-visible"
+          role="img"
+          aria-label="Weekly activity area chart"
+        >
+          <defs>
+            <linearGradient id="weeklyActivityFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#25CD25" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#25CD25" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {/* Horizontal Gridlines */}
+          {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
+            const y = padTop + innerH * (1 - ratio);
+            const tickVal = Math.round(maxVal * ratio);
+            return (
+              <g key={idx}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={width - padRight}
+                  y2={y}
+                  strokeWidth="1"
+                  className="stroke-[#F0EFEA] dark:stroke-[#2A2823]"
+                />
+                {(idx === 0 || idx === 2 || idx === 4) && (
+                  <text
+                    x={padLeft - 6}
+                    y={y + 3}
+                    textAnchor="end"
+                    fontSize="9"
+                    fontFamily="JetBrains Mono, monospace"
+                    className="fill-[#9E9A90] dark:fill-[#A19E95]"
+                  >
+                    {tickVal}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Area & Dashed Line */}
+          {areaPath && <path d={areaPath} fill="url(#weeklyActivityFill)" />}
+          {linePath && (
+            <path
+              d={linePath}
+              fill="none"
+              stroke="#25CD25"
+              strokeWidth="2.25"
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* Data dots + X-axis labels */}
+          {points.map((pt, idx) => (
+            <g key={pt.label}>
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r="3.2"
+                stroke="#25CD25"
+                strokeWidth="2"
+                className="fill-white dark:fill-[#1C1B18]"
+              >
+                <title>{`${pt.label}: ${pt.logs} classes, ${pt.notes} notes`}</title>
+              </circle>
+              {(idx === 0 || idx === 2 || idx === 4 || idx === points.length - 1) && (
+                <text
+                  x={pt.x}
+                  y={height - 6}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontFamily="Inter, sans-serif"
+                  className="fill-[#737373] dark:fill-[#A19E95]"
+                >
+                  {pt.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
     </div>
   );
 }
 
 export default function OverviewView({
-  batchInfo,
   announcements,
-  subjects,
   classLogs,
   notesVault,
   totalLogsCount,
   totalNotesCount,
-  timetableVersion,
+  pendingNotesCount,
+  isAdmin,
+  selectedBatch,
+  onBatchChange,
+  timetableVersion = 0,
+  syllabusVersion = 0,
   searchQuery,
   onNavigateToSubject,
   onSwitchTab,
+  onOpenSubmitNote,
 }) {
-  const effectiveSubjects = useMemo(() => {
-    if (subjects.length > 0) {
-      return subjects.map((sub) => {
-        const syl = SYLLABUS_DATA[sub.code];
-        return {
-          ...sub,
-          credits: sub.credits ?? syl?.credits ?? null,
-          hours: syl?.hours || null,
-          badge: syl?.badge || null,
-          faculty:
-            sub.faculty && sub.faculty !== 'Faculty TBA'
-              ? sub.faculty
-              : syl?.faculty || 'Faculty TBA',
-        };
+  const [scheduleMode, setScheduleMode] = useState('today');
+  const [weekOverrides, setWeekOverrides] = useState([]);
+
+  const weekDays = useMemo(() => getWeekDays(0), []);
+  const weekStart = weekDays[0]?.dateIso;
+  const weekEnd = weekDays[weekDays.length - 1]?.dateIso;
+  const todayName = getTodayDayName();
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !weekStart || !weekEnd) return;
+    let active = true;
+
+    supabase
+      .from('timetable_overrides')
+      .select(OVERRIDE_COLUMNS)
+      .gte('override_date', weekStart)
+      .lte('override_date', weekEnd)
+      .order('override_date', { ascending: true })
+      .order('slot_time', { ascending: true })
+      .then(({ data, error }) => {
+        if (active && !error) {
+          setWeekOverrides(data || []);
+        }
       });
-    }
-    return OFFICIAL_SUBJECTS_LIST;
-  }, [subjects]);
 
-  const subjectMap = useMemo(
-    () => getSubjectMap(effectiveSubjects),
-    [effectiveSubjects]
-  );
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+    return () => {
+      active = false;
+    };
+  }, [weekStart, weekEnd, timetableVersion]);
 
-  const filteredLogs = useMemo(() => {
-    if (!normalizedQuery) return classLogs;
-    return classLogs.filter((log) => {
-      const sub = subjectMap[log.subjectCode];
-      const subName = log.subjectName || sub?.name || '';
-      return (
-        log.topic.toLowerCase().includes(normalizedQuery) ||
-        log.summary.toLowerCase().includes(normalizedQuery) ||
-        log.subjectCode.toLowerCase().includes(normalizedQuery) ||
-        subName.toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [classLogs, normalizedQuery, subjectMap]);
+  const mergedWeek = useMemo(
+    () =>
+      weekDays.map((day) => ({
+        ...day,
+        slots: mergeDaySchedule(
+          day.dayName,
+          day.dateIso,
+          selectedBatch,
+          weekOverrides
+        ),
+      })),
+    [weekDays, selectedBatch, weekOverrides]
+  );
 
-  const latestClasses = useMemo(() => filteredLogs.slice(0, 4), [filteredLogs]);
-  const verifiedNotesCount = useMemo(
-    () => notesVault.filter((n) => n.verified).length,
-    [notesVault]
+  const todayEntry = useMemo(
+    () => mergedWeek.find((d) => d.isToday) || null,
+    [mergedWeek]
   );
-  const totalCredits = useMemo(
-    () => effectiveSubjects.reduce((sum, s) => sum + (s.credits || 0), 0),
-    [effectiveSubjects]
+
+  const highlightedSlotId = useMemo(
+    () => getHighlightedSlotId(todayEntry?.slots || [], Boolean(todayEntry?.isToday)),
+    [todayEntry]
   );
+
   const displayLogsTotal = totalLogsCount ?? classLogs.length;
+  const logsThisWeek = useMemo(() => {
+    if (!weekStart || !weekEnd) return 0;
+    return classLogs.filter((l) => {
+      const d = toDateOnly(l.date);
+      return d && d >= weekStart && d <= weekEnd;
+    }).length;
+  }, [classLogs, weekStart, weekEnd]);
+
   const displayNotesTotal = totalNotesCount ?? notesVault.length;
+  const subjectsWithNotesCount = useMemo(() => {
+    const codes = new Set(
+      notesVault.map((n) => n.subjectCode).filter(Boolean)
+    );
+    return codes.size;
+  }, [notesVault]);
+
+  const syllabusStats = useMemo(
+    () => computeSyllabusStats(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [syllabusVersion]
+  );
+
+  const q = searchQuery.trim().toLowerCase();
+
+  const visibleAnnouncements = useMemo(() => {
+    const list = q
+      ? announcements.filter(
+          (a) =>
+            a.title.toLowerCase().includes(q) ||
+            a.description.toLowerCase().includes(q) ||
+            a.tag.toLowerCase().includes(q)
+        )
+      : announcements;
+    return list.slice(0, 3);
+  }, [announcements, q]);
+
+  const visibleNotes = useMemo(() => {
+    const list = q
+      ? notesVault.filter(
+          (n) =>
+            n.title.toLowerCase().includes(q) ||
+            n.subjectCode.toLowerCase().includes(q) ||
+            n.type.toLowerCase().includes(q)
+        )
+      : notesVault;
+    return list.slice(0, 6);
+  }, [notesVault, q]);
+
+  const cycleBatch = () => {
+    const idx = BATCH_OPTIONS.indexOf(selectedBatch);
+    onBatchChange(BATCH_OPTIONS[(idx + 1) % BATCH_OPTIONS.length]);
+  };
 
   return (
-    <div className="space-y-8">
-      {/* Hero / Semester Context Header */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="space-y-5">
+      {/* Page Title */}
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>
-              {batchInfo.institution} · {batchInfo.batch} · {batchInfo.semester}
-            </span>
-          </div>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-            Academic Hub Overview
+          <h1 className="text-2xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0] sm:text-[26px]">
+            Dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Catch up on today’s lectures, upcoming deadlines, and curated module notes in one place.
+          <p className="text-sm text-[#737373] dark:text-[#A19E95]">
+            UVCE 1st Semester B.Tech AI &amp; DS · Daily classes, notes, and syllabus progress
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSwitchTab('tracker')}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-all hover:bg-indigo-500"
-          >
-            <CalendarDays className="h-4 w-4" />
-            <span>Class Tracker</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSwitchTab('vault')}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#111827] px-4 py-2.5 text-sm font-semibold text-slate-200 transition-all hover:border-cyan-500/40 hover:text-white"
-          >
-            <FolderOpen className="h-4 w-4 text-cyan-400" />
-            <span>Browse Vault</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Pinned Announcements & Deadlines Banner */}
-      <section aria-label="Pinned Announcements">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Pin className="h-4 w-4 text-cyan-400" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-              Pinned Announcements &amp; Deadlines
-            </h2>
-          </div>
-          <span className="font-mono text-xs text-slate-500">
-            {announcements.length} active
+        {q && (
+          <span className="inline-flex items-center rounded-full bg-[#FFF7E8] px-3 py-1 text-xs font-medium text-[#734A00] ring-1 ring-[#FFCD71]/60 dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22]">
+            Filtering dashboard for “{searchQuery}”
           </span>
-        </div>
-
-        {announcements.length === 0 ? (
-          <EmptyStateCard
-            icon={Megaphone}
-            title="No active announcements"
-            description="Pinned notices, exam schedules, and assignment deadlines from Supabase will appear here once posted."
-          />
-        ) : (
-          <div className="grid gap-3 md:grid-cols-3">
-            {announcements.map((item) => {
-              const tagStyle =
-                ANNOUNCEMENT_TAG_STYLES[item.tag] || ANNOUNCEMENT_TAG_STYLES.Notice;
-              const dateLabel = item.dueDate
-                ? `Due ${formatDateShort(item.dueDate)}`
-                : item.createdAt
-                  ? `Posted ${formatDateShort(item.createdAt)}`
-                  : 'Active';
-
-              return (
-                <div
-                  key={item.id}
-                  className="glass-card glass-card-hover relative flex flex-col justify-between overflow-hidden rounded-2xl p-4"
-                >
-                  <div
-                    className={`absolute inset-x-0 top-0 h-[2px] ${
-                      item.priority === 'high'
-                        ? 'bg-gradient-to-r from-rose-500 via-indigo-500 to-cyan-500'
-                        : 'bg-gradient-to-r from-indigo-500/70 to-cyan-500/70'
-                    }`}
-                  />
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${tagStyle}`}
-                      >
-                        {item.tag}
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-400">
-                        {dateLabel}
-                      </span>
-                    </div>
-                    <h3 className="mt-2.5 text-sm font-bold leading-snug text-white">
-                      {item.title}
-                    </h3>
-                    {item.description && (
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        {item.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-between border-t border-white/[0.06] pt-2.5">
-                    <span className="font-mono text-[11px] text-slate-400">
-                      {item.subjectCode === 'ALL' ? 'All Subjects' : item.subjectCode}
-                    </span>
-                    {item.link && (
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 transition-colors hover:text-cyan-300"
-                      >
-                        <span>Details</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         )}
-      </section>
+      </div>
 
-      {/* Quick Stats Row */}
-      <section aria-label="Quick Stats" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="glass-card rounded-2xl p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Total Classes Logged
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-              <ClipboardList className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-bold text-white">
-              {displayLogsTotal}
-            </span>
-            <span className="text-xs font-medium text-slate-400">
-              {displayLogsTotal === 1 ? 'session' : 'sessions'}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Includes board photos &amp; homework tasks
-          </p>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Verified Notes
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
-              <FileCheck2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-bold text-white">
-              {displayNotesTotal}
-            </span>
-            <span className="text-xs font-medium text-slate-400">
-              {verifiedNotesCount} loaded &amp; approved
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Reviewed by CRs &amp; faculty contributors
-          </p>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Active Subjects
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
-              <Layers className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-bold text-white">
-              {effectiveSubjects.length}
-            </span>
-            {totalCredits > 0 && (
-              <span className="text-xs font-medium text-cyan-400">
-                {totalCredits} credits
+      {/* ROW 1 — 3 Equal KPI Cards */}
+      <section
+        aria-label="Key Academic Metrics"
+        className="grid grid-cols-1 gap-4 md:grid-cols-3"
+      >
+        {/* KPI 1: Classes Logged */}
+        <div className="bento-card bento-card-hover flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <p className="text-sm font-medium text-[#737373] dark:text-[#A19E95]">
+              Classes Logged
+            </p>
+            <div className="mt-3 flex items-baseline gap-2.5">
+              <span className="tabular-nums text-4xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                {displayLogsTotal}
               </span>
-            )}
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[#EAFCEB] px-2 py-0.5 text-xs font-semibold text-[#178E17] dark:bg-emerald-950/60 dark:text-emerald-300">
+                <ArrowUpRight className="h-3.5 w-3.5 text-[#25CD25]" />
+                <span className="tabular-nums">{logsThisWeek} this week</span>
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-[#737373] dark:text-[#A19E95]">
+              Topics &amp; homework synced live from Supabase
+            </p>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            1st Sem AI &amp; DS · Official curriculum
-          </p>
+          <div className="mt-5 pt-2">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('tracker')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              View tracker →
+            </button>
+          </div>
+        </div>
+
+        {/* KPI 2: Notes & Resources */}
+        <div className="bento-card bento-card-hover flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <p className="text-sm font-medium text-[#737373] dark:text-[#A19E95]">
+              Notes &amp; Resources
+            </p>
+            <div className="mt-3 flex items-baseline gap-2.5">
+              <span className="tabular-nums text-4xl font-bold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                {displayNotesTotal}
+              </span>
+              <span className="text-xs font-medium text-[#737373] dark:text-[#A19E95]">
+                across {subjectsWithNotesCount}{' '}
+                {subjectsWithNotesCount === 1 ? 'subject' : 'subjects'}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-[#737373] dark:text-[#A19E95]">
+              {isAdmin && typeof pendingNotesCount === 'number'
+                ? `${pendingNotesCount} pending CR approval`
+                : 'Approved module notes, slides & PYQs'}
+            </p>
+          </div>
+          <div className="mt-5 pt-2">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('vault')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              Notes vault →
+            </button>
+          </div>
+        </div>
+
+        {/* KPI 3: Syllabus Progress */}
+        <div className="bento-card bento-card-hover flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-[#737373] dark:text-[#A19E95]">
+              Syllabus Progress
+            </p>
+            <span className="font-mono text-[11px] font-medium text-[#737373] dark:text-[#A19E95]">
+              {syllabusStats.completedItems}/{syllabusStats.totalItems} units
+            </span>
+          </div>
+          <div className="mt-2">
+            <SemicircleGauge percentage={syllabusStats.percentage} />
+          </div>
+          <div className="mt-3 pt-1">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('syllabus')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              All syllabus →
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Weekly Timetable Section */}
-      <WeeklyTimetableSection
-        timetableVersion={timetableVersion}
-        onSelectSlot={(code) => onNavigateToSubject('syllabus', code)}
-      />
-
-      {/* Latest In Class Feed */}
-      <section aria-label="Latest In Class">
-        <div className="mb-4 flex items-center justify-between">
+      {/* ROW 2 — 2-Column Asymmetric Grid */}
+      <section
+        aria-label="Schedule and Activity"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+      >
+        {/* Left (6 cols) — Today's Schedule */}
+        <div className="bento-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-6">
           <div>
-            <h2 className="text-lg font-bold text-white sm:text-xl">
-              Latest In Class
-            </h2>
-            <p className="text-xs text-slate-400">
-              Recent lecture summaries, assigned homework, and board captures
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSwitchTab('tracker')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 transition-colors hover:text-indigo-300 sm:text-sm"
-          >
-            <span>Full Timeline</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h2 className="text-base font-semibold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                  Today&apos;s Schedule
+                </h2>
+                <p className="text-xs text-[#737373] dark:text-[#A19E95]">
+                  {todayEntry
+                    ? `${todayEntry.dayName}, ${todayEntry.shortDate} · Room 101`
+                    : `${todayName} · Room 101`}
+                </p>
+              </div>
 
-        {classLogs.length === 0 ? (
-          <EmptyStateCard
-            icon={CalendarDays}
-            title="No class logs recorded yet"
-            description="Once daily class logs are added to the class_logs table, the most recent lectures and homework tasks will appear here."
-          />
-        ) : latestClasses.length === 0 ? (
-          <div className="glass-card rounded-2xl p-8 text-center">
-            <p className="text-sm text-slate-400">
-              No recent class entries match “{searchQuery}”.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {latestClasses.map((entry) => {
-              const subject = subjectMap[entry.subjectCode];
-              const accent = entry.accentColor || subject?.accentColor || '#6366F1';
-              const shortName =
-                entry.subjectShortName || subject?.shortName || entry.subjectCode;
-
-              return (
-                <article
-                  key={entry.id}
-                  className="glass-card glass-card-hover flex flex-col justify-between rounded-2xl p-5"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        {entry.date && (
-                          <span className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-mono text-xs font-semibold text-slate-200">
-                            {formatDateShort(entry.date)}
-                          </span>
-                        )}
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold"
-                          style={{
-                            borderColor: `${accent}44`,
-                            backgroundColor: `${accent}18`,
-                            color: accent,
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: accent }}
-                          />
-                          {entry.subjectCode}
-                          {shortName && shortName !== entry.subjectCode
-                            ? ` · ${shortName}`
-                            : ''}
-                        </span>
-                      </div>
-                      {entry.module && (
-                        <span className="font-mono text-[11px] text-slate-400">
-                          {entry.module}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="mt-3 text-base font-bold leading-snug text-white">
-                      {entry.topic}
-                    </h3>
-                    {entry.summary && (
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        {entry.summary}
-                      </p>
-                    )}
-
-                    {entry.homework && (
-                      <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                            Homework / Action
-                          </span>
-                          {entry.homeworkDue && (
-                            <span className="font-mono text-[11px] text-amber-200/80">
-                              Due {formatDateShort(entry.homeworkDue)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-200">
-                          {entry.homework}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <UserCheck className="h-3.5 w-3.5 text-slate-400" />
-                      Logged by {entry.loggedBy}
-                    </span>
-
-                    <div className="flex flex-wrap gap-2">
-                      {entry.resources.map((res) => (
-                        <a
-                          key={`${entry.id}-${res.label}`}
-                          href={res.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-cyan-300 transition-colors hover:border-cyan-400/50 hover:bg-cyan-500/10"
-                        >
-                          <span>{res.label}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Subject Cards Grid */}
-      <section aria-label="Subjects Grid">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-white sm:text-xl">
-              Subjects Directory
-            </h2>
-            <p className="text-xs text-slate-400">
-              Jump directly to class logs, module notes, or official syllabus for any course
-            </p>
-          </div>
-          <span className="font-mono text-xs text-slate-400">
-            {effectiveSubjects.length} courses
-          </span>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {effectiveSubjects.map((sub) => {
-            const subClassCount = classLogs.filter(
-              (c) => c.subjectCode === sub.code || (sub.id && c.subjectId === sub.id)
-            ).length;
-            const subNoteCount = notesVault.filter(
-              (n) => n.subjectCode === sub.code || (sub.id && n.subjectId === sub.id)
-            ).length;
-
-            return (
-              <div
-                key={sub.id || sub.code}
-                className="glass-card glass-card-hover relative overflow-hidden rounded-2xl p-5"
-              >
-                {/* Accent Color Bar */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <div
-                  className="absolute inset-y-0 left-0 w-1"
-                  style={{ backgroundColor: sub.accentColor }}
-                />
-
-                <div className="pl-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="rounded-md px-2 py-0.5 font-mono text-xs font-bold"
-                        style={{
-                          backgroundColor: `${sub.accentColor}20`,
-                          color: sub.accentColor,
-                        }}
+                  role="group"
+                  aria-label="Schedule batch filter"
+                  className="inline-flex rounded-xl border border-[#EFECE6] bg-[#F6F6F3] p-0.5 dark:border-[#2C2A24] dark:bg-[#161512]"
+                >
+                  {BATCH_OPTIONS.map((b) => {
+                    const active = selectedBatch === b;
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => onBatchChange(b)}
+                        className={`rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition-all ${
+                          active
+                            ? 'bg-white text-[#734A00] shadow-xs dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                            : 'text-[#737373] hover:text-[#131313] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
+                        }`}
                       >
-                        {sub.code}
-                      </span>
-                      {sub.badge && (
-                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                          REVISED
-                        </span>
-                      )}
-                    </div>
-                    {(sub.credits !== null || sub.hours || sub.room) && (
-                      <span className="font-mono text-[11px] text-slate-400">
-                        {[
-                          sub.credits !== null ? `${sub.credits} Cr` : null,
-                          sub.hours,
-                          sub.room,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    )}
-                  </div>
+                        {b === 'ALL' ? 'All' : b}
+                      </button>
+                    );
+                  })}
+                </div>
 
-                  <h3 className="mt-3 text-base font-bold leading-snug text-white">
-                    {sub.name}
-                  </h3>
-
-                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-400">
-                    <GraduationCap className="h-3.5 w-3.5 text-slate-500" />
-                    <span className="truncate">{sub.faculty}</span>
-                  </div>
-
-                  {sub.syllabusProgress !== null && (
-                    <div className="mt-4">
-                      <div className="mb-1 flex items-center justify-between text-[11px]">
-                        <span className="text-slate-400">Syllabus Covered</span>
-                        <span className="font-mono text-slate-300">
-                          {sub.syllabusProgress}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${sub.syllabusProgress}%`,
-                            backgroundColor: sub.accentColor,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick Pre-filtered Navigation Actions */}
-                  <div className="mt-4 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-3.5">
-                    <button
-                      type="button"
-                      onClick={() => onNavigateToSubject('tracker', sub.code)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-white"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-                      <span>Classes ({subClassCount})</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigateToSubject('vault', sub.code)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-cyan-400/50 hover:bg-cyan-500/15 hover:text-white"
-                    >
-                      <BookMarked className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-                      <span>Notes ({subNoteCount})</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigateToSubject('syllabus', sub.code)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/15 hover:text-white"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                      <span>Syllabus</span>
-                    </button>
-                  </div>
+                <div className="inline-flex rounded-xl border border-[#EFECE6] bg-[#F6F6F3] p-0.5 dark:border-[#2C2A24] dark:bg-[#161512]">
+                  <button
+                    type="button"
+                    onClick={() => setScheduleMode('today')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      scheduleMode === 'today'
+                        ? 'bg-[#FFF7E8] text-[#734A00] shadow-xs dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                        : 'text-[#737373] hover:text-[#131313] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleMode('week')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      scheduleMode === 'week'
+                        ? 'bg-[#FFF7E8] text-[#734A00] shadow-xs dark:bg-[#2B2316] dark:text-[#FFCD71]'
+                        : 'text-[#737373] hover:text-[#131313] dark:text-[#A19E95] dark:hover:text-[#F5F4F0]'
+                    }`}
+                  >
+                    Week
+                  </button>
                 </div>
               </div>
-            );
-          })}
+            </div>
+
+            {/* Schedule List */}
+            <div className="mt-4">
+              {scheduleMode === 'today' ? (
+                !todayEntry || todayEntry.slots.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#E8E5DF] bg-[#FBFBF9] px-4 py-8 text-center dark:border-[#322F28] dark:bg-[#161512]">
+                    <Calendar className="mx-auto h-6 w-6 text-[#F5A623]" />
+                    <p className="mt-2 text-sm font-semibold text-[#131313] dark:text-[#F5F4F0]">
+                      {todayName} — No regular classes
+                    </p>
+                    <p className="mt-1 text-xs text-[#737373] dark:text-[#A19E95]">
+                      Switch to Week or open the full timetable to review upcoming labs &amp; lectures.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {todayEntry.slots.map((slot) => {
+                      const isHighlighted = slot.id === highlightedSlotId;
+                      const isCancelled = slot.overrideStatus === 'cancelled';
+                      const isModified = slot.overrideStatus === 'modified';
+                      const isExtra = slot.overrideStatus === 'extra_class';
+
+                      return (
+                        <div
+                          key={slot.id}
+                          className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
+                            isCancelled
+                              ? 'border border-rose-200 bg-[#FEE2E2]/50 dark:border-red-900/50 dark:bg-red-950/35'
+                              : isHighlighted
+                                ? 'bg-[#FFF7E8] dark:bg-[#2B2316]'
+                                : 'border border-[#EFECE6] bg-white hover:bg-[#FBFBF9] dark:border-[#2C2A24] dark:bg-[#161512] dark:hover:bg-[#25231F]'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#737373] dark:text-[#A19E95]">
+                                <Clock className="h-3 w-3 text-[#F5A623]" />
+                                {slot.timeSlot}
+                              </span>
+                              {slot.subjectCode && (
+                                <span className="rounded-md bg-white/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#734A00] ring-1 ring-[#EFECE6] dark:bg-[#1C1B18] dark:text-[#FFCD71] dark:ring-[#382D1C]">
+                                  {slot.subjectCode}
+                                </span>
+                              )}
+                              <span className="rounded-md bg-[#F6F6F3] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#737373] dark:bg-[#25231F] dark:text-[#A19E95]">
+                                {slot.batch === 'ALL' ? 'ALL' : `Batch ${slot.batch}`}
+                              </span>
+                              {isCancelled && (
+                                <span className="rounded-md bg-[#FEE2E2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B01212] dark:bg-red-950/60 dark:text-red-300">
+                                  CANCELLED THIS WEEK
+                                </span>
+                              )}
+                              {isModified && (
+                                <span className="rounded-md bg-[#FFF7E8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#734A00] ring-1 ring-[#FFCD71] dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/50">
+                                  UPDATED THIS WEEK
+                                </span>
+                              )}
+                              {isExtra && (
+                                <span className="rounded-md bg-[#DCFCE7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#15803D] dark:bg-emerald-950/60 dark:text-emerald-300">
+                                  EXTRA CLASS
+                                </span>
+                              )}
+                            </div>
+
+                            <p
+                              className={`mt-1 truncate text-sm font-semibold ${
+                                isCancelled
+                                  ? 'text-[#737373] line-through dark:text-[#8A877F]'
+                                  : 'text-[#131313] dark:text-[#F5F4F0]'
+                              }`}
+                            >
+                              {slot.subject}
+                            </p>
+
+                            {slot.note && (
+                              <p className="mt-0.5 text-xs text-[#734A00] dark:text-[#FFCD71]">
+                                {slot.note}
+                              </p>
+                            )}
+                          </div>
+
+                          {slot.subjectCode && (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onNavigateToSubject('syllabus', slot.subjectCode)
+                                }
+                                title="Open Syllabus"
+                                aria-label={`Open ${slot.subjectCode} syllabus`}
+                                className="rounded-xl p-2 text-[#734A00] transition-colors hover:bg-white dark:text-[#FFCD71] dark:hover:bg-[#1C1B18]"
+                              >
+                                <BookOpen className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onNavigateToSubject('vault', slot.subjectCode)
+                                }
+                                title="View Notes"
+                                aria-label={`View ${slot.subjectCode} notes`}
+                                className="rounded-xl p-2 text-[#737373] transition-colors hover:bg-white hover:text-[#131313] dark:text-[#A19E95] dark:hover:bg-[#1C1B18] dark:hover:text-[#F5F4F0]"
+                              >
+                                <FileText className="h-4 w-4" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              ) : (
+                <div className="max-h-[290px] space-y-2 overflow-y-auto pr-1">
+                  {mergedWeek.map((day) => (
+                    <div
+                      key={day.dateIso}
+                      className={`rounded-xl border p-3 ${
+                        day.isToday
+                          ? 'border-[#FFCD71] bg-[#FFF7E8]/60 dark:border-[#4A3B22] dark:bg-[#2B2316]/60'
+                          : 'border-[#EFECE6] bg-[#FBFBF9] dark:border-[#2C2A24] dark:bg-[#161512]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[#131313] dark:text-[#F5F4F0]">
+                          {day.dayName}{' '}
+                          <span className="font-mono font-normal text-[#737373] dark:text-[#A19E95]">
+                            ({day.shortDate})
+                          </span>
+                        </span>
+                        <span className="font-mono text-[11px] text-[#737373] dark:text-[#A19E95]">
+                          {day.slots.length} slots
+                        </span>
+                      </div>
+                      {day.slots.length === 0 ? (
+                        <p className="mt-1 text-xs text-[#737373] dark:text-[#A19E95]">
+                          No regular classes.
+                        </p>
+                      ) : (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {day.slots.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() =>
+                                s.subjectCode &&
+                                onNavigateToSubject('syllabus', s.subjectCode)
+                              }
+                              className={`rounded-lg border px-2 py-1 text-left text-[11px] transition-colors ${
+                                s.overrideStatus === 'cancelled'
+                                  ? 'border-rose-200 bg-[#FEE2E2] text-[#B01212] line-through dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300'
+                                  : 'border-[#EFECE6] bg-white text-[#131313] hover:border-[#FFCD71] dark:border-[#2C2A24] dark:bg-[#1C1B18] dark:text-[#F5F4F0] dark:hover:border-[#F5A623]'
+                              }`}
+                            >
+                              <span className="font-mono font-bold text-[#734A00] dark:text-[#FFCD71]">
+                                {s.subjectCode || s.timeSlot}
+                              </span>{' '}
+                              <span className="text-[#737373] dark:text-[#A19E95]">
+                                · {s.timeSlot}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2A24]">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('timetable')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              Full week timetable →
+            </button>
+          </div>
+        </div>
+
+        {/* Right (6 cols) — Stacked Activity Chart + 3 Mini Stat Cards */}
+        <div className="flex flex-col gap-4 lg:col-span-6">
+          <WeeklyActivityChart classLogs={classLogs} notesVault={notesVault} />
+
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            <div className="bento-card flex flex-col justify-between rounded-2xl p-4">
+              <span className="text-xs font-medium text-[#737373] dark:text-[#A19E95]">
+                Semester
+              </span>
+              <div className="mt-3">
+                <p className="text-lg font-bold tracking-tight text-[#734A00] dark:text-[#FFCD71] sm:text-xl">
+                  1st Sem
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[#F5A623]">
+                  2026–27
+                </p>
+              </div>
+            </div>
+
+            <div className="bento-card flex flex-col justify-between rounded-2xl p-4">
+              <span className="text-xs font-medium text-[#737373] dark:text-[#A19E95]">
+                Classroom
+              </span>
+              <div className="mt-3">
+                <p className="text-lg font-bold tracking-tight text-[#734A00] dark:text-[#FFCD71] sm:text-xl">
+                  Room 101
+                </p>
+                <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A19E95]">
+                  AI &amp; DS • UVCE
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={cycleBatch}
+              title="Click to cycle lab batch"
+              className="bento-card bento-card-hover flex flex-col justify-between rounded-2xl p-4 text-left"
+            >
+              <span className="text-xs font-medium text-[#737373] dark:text-[#A19E95]">
+                Lab Batch
+              </span>
+              <div className="mt-3">
+                <p className="text-lg font-bold tracking-tight text-[#734A00] dark:text-[#FFCD71] sm:text-xl">
+                  {selectedBatch === 'ALL'
+                    ? 'All Batches'
+                    : `Batch ${selectedBatch}`}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-[#F5A623]">
+                  Tap to switch
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ROW 3 — 3-Column Bottom Grid */}
+      <section
+        aria-label="Announcements, Syllabus Coverage, and Shortcuts"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+      >
+        {/* Card 1 — Announcements */}
+        <div className="bento-card flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                Announcements
+              </h2>
+              <span className="font-mono text-xs text-[#737373] dark:text-[#A19E95]">
+                {announcements.length} active{' '}
+                {announcements.length === 1 ? 'notice' : 'notices'}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {visibleAnnouncements.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#E8E5DF] bg-[#FBFBF9] px-4 py-8 text-center dark:border-[#322F28] dark:bg-[#161512]">
+                  <Megaphone className="mx-auto h-5 w-5 text-[#F5A623]" />
+                  <p className="mt-2 text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]">
+                    No active announcements
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#737373] dark:text-[#A19E95]">
+                    Pinned notices from Supabase will appear here.
+                  </p>
+                </div>
+              ) : (
+                visibleAnnouncements.map((item, idx) => {
+                  const tagStyle =
+                    ANNOUNCEMENT_TAG_STYLES[item.tag] ||
+                    ANNOUNCEMENT_TAG_STYLES.Notice;
+                  const isFirst = idx === 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`rounded-2xl border p-3.5 ${
+                        isFirst
+                          ? 'border-[#FDE6BD] bg-[#FFF7E8] dark:border-[#4A3B22] dark:bg-[#2B2316]'
+                          : 'border-[#EFECE6] bg-[#FBFBF9] dark:border-[#2C2A24] dark:bg-[#161512]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tagStyle}`}
+                        >
+                          {item.tag}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#737373] dark:text-[#A19E95]">
+                          {item.dueDate
+                            ? `Due ${formatDateShort(item.dueDate)}`
+                            : item.createdAt
+                              ? formatDateShort(item.createdAt)
+                              : 'Active'}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-sm font-semibold text-[#131313] dark:text-[#F5F4F0]">
+                        {item.title}
+                      </h3>
+                      {item.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-[#737373] dark:text-[#A19E95]">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2 — Syllabus Coverage */}
+        <div className="bento-card flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                Syllabus Coverage
+              </h2>
+              <span className="font-mono text-xs font-semibold text-[#734A00] dark:text-[#FFCD71]">
+                {syllabusStats.percentage}% avg
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {syllabusStats.perSubject.slice(0, 6).map((sub) => (
+                <button
+                  key={sub.code}
+                  type="button"
+                  onClick={() => onNavigateToSubject('syllabus', sub.code)}
+                  className="group block w-full text-left focus:outline-none"
+                >
+                  <div className="relative flex h-9 items-center justify-between overflow-hidden rounded-xl border border-[#EFECE6] bg-[#FBFBF9] px-3 transition-colors group-hover:border-[#FFCD71] dark:border-[#2C2A24] dark:bg-[#161512] dark:group-hover:border-[#F5A623]">
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-xl bg-gradient-to-r from-[#FFCD71] to-[#FFF7E8] transition-all duration-300 dark:from-[#F5A623]/75 dark:to-[#2B2316]"
+                      style={{
+                        width: `${Math.max(sub.percentage, sub.percentage > 0 ? 12 : 0)}%`,
+                      }}
+                    />
+                    <span className="relative z-10 flex items-center gap-2 text-xs font-semibold text-[#131313] dark:text-[#F5F4F0]">
+                      <span className="font-mono">{sub.code}</span>
+                      <span className="hidden text-[#737373] dark:text-[#A19E95] sm:inline">
+                        · {sub.shortName}
+                      </span>
+                    </span>
+                    <span className="relative z-10 tabular-nums font-mono text-xs font-semibold text-[#734A00] dark:text-[#FFCD71]">
+                      {sub.percentage}%
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 pt-2">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('syllabus')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              Open interactive checklist →
+            </button>
+          </div>
+        </div>
+
+        {/* Card 3 — Recent Notes & Shortcuts */}
+        <div className="bento-card flex flex-col justify-between rounded-2xl p-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-[#131313] dark:text-[#F5F4F0]">
+                Recent Notes &amp; Shortcuts
+              </h2>
+              <span className="font-mono text-xs text-[#737373] dark:text-[#A19E95]">
+                Quick access
+              </span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onOpenSubmitNote}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FFF7E8] px-3 py-2 text-sm font-medium text-[#734A00] ring-1 ring-[#FFCD71]/60 transition-colors hover:bg-[#FEEBC8] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:ring-[#4A3B22] dark:hover:bg-[#382D1C]"
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFCD71] text-[#734A00] dark:bg-[#F5A623] dark:text-[#131313]">
+                  <Plus className="h-3.5 w-3.5" />
+                </span>
+                <span>Submit Note</span>
+              </button>
+
+              {visibleNotes.length > 0
+                ? visibleNotes.map((note) => (
+                    <a
+                      key={note.id}
+                      href={note.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#FFF7E8] px-3 py-2 text-sm font-medium text-[#734A00] transition-colors hover:bg-[#FEEBC8] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:hover:bg-[#382D1C]"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFCD71]/70 text-[#734A00] dark:bg-[#F5A623]/30 dark:text-[#FFCD71]">
+                        <Plus className="h-3 w-3" />
+                      </span>
+                      <span className="truncate">
+                        {note.subjectCode} · {note.title}
+                      </span>
+                    </a>
+                  ))
+                : OFFICIAL_SUBJECTS_LIST.slice(0, 6).map((sub) => (
+                    <button
+                      key={sub.code}
+                      type="button"
+                      onClick={() => onNavigateToSubject('vault', sub.code)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#FFF7E8] px-3 py-2 text-sm font-medium text-[#734A00] transition-colors hover:bg-[#FEEBC8] dark:bg-[#2B2316] dark:text-[#FFCD71] dark:hover:bg-[#382D1C]"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFCD71]/70 text-[#734A00] dark:bg-[#F5A623]/30 dark:text-[#FFCD71]">
+                        <Plus className="h-3 w-3" />
+                      </span>
+                      <span>
+                        <span className="font-mono text-xs font-bold">
+                          {sub.code}
+                        </span>{' '}
+                        · {sub.shortName}
+                      </span>
+                    </button>
+                  ))}
+            </div>
+          </div>
+
+          <div className="mt-4 pt-2">
+            <button
+              type="button"
+              onClick={() => onSwitchTab('vault')}
+              className="text-xs font-semibold text-[#734A00] transition-colors hover:text-[#131313] dark:text-[#FFCD71] dark:hover:text-[#F5F4F0]"
+            >
+              Explore all notes →
+            </button>
+          </div>
         </div>
       </section>
     </div>
